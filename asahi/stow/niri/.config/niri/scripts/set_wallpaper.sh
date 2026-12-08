@@ -36,4 +36,5 @@ else
     awww img "$WALLPAPER_PATH" --transition-type fade
 fi
 printf '%s\n' "$WALLPAPER_PATH" > "$STATE_DIR/wallpaper"
+ln -sfn "$WALLPAPER_PATH" "$STATE_DIR/current-wallpaper"   # shown by hyprlock
 notify-send "Wallpaper" "[${OUTPUT:-all outputs}] $SELECTED"

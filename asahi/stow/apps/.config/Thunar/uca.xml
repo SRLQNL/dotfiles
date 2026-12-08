@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Thunar custom actions (asahi/stow/apps). The Void repo kept the helper scripts but not this
-     file, so the labels are new; the commands are the owner's helpers in ~/.local/bin.
+     file, so the labels are new; the commands are the owner's helpers in ~/.local/bin, called
+     by full path because thunar.service does not necessarily have ~/.local/bin in PATH.
      Note: editing actions in Thunar replaces this symlink with a regular file. -->
 <actions>
 <action>
@@ -8,7 +9,7 @@
 	<name>Open Terminal Here</name>
 	<submenu></submenu>
 	<unique-id>1733650000000001-1</unique-id>
-	<command>thunar-open-terminal-here %f</command>
+	<command>sh -c '"$HOME/.local/bin/thunar-open-terminal-here" "$0"' %f</command>
 	<description>Open foot in this folder</description>
 	<range></range>
 	<patterns>*</patterns>
@@ -20,8 +21,8 @@
 	<name>Open as Root</name>
 	<submenu></submenu>
 	<unique-id>1733650000000002-2</unique-id>
-	<command>thunar-open-root-here %f</command>
-	<description>Open this folder in Thunar as root (polkit)</description>
+	<command>sh -c '"$HOME/.local/bin/thunar-open-root-here" "$0"' %f</command>
+	<description>Open this folder with root file access (admin://, polkit)</description>
 	<range></range>
 	<patterns>*</patterns>
 	<directories/>

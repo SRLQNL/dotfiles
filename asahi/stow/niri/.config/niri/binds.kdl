@@ -13,7 +13,8 @@ binds {
     Mod+E      repeat=false hotkey-overlay-title="Files: Thunar" { spawn "thunar"; }
     Mod+D      repeat=false allow-inhibiting=false hotkey-overlay-title="Launcher" { spawn-sh "~/.config/niri/scripts/fuzzel-menu.sh launcher"; }
     Mod+V      repeat=false allow-inhibiting=false hotkey-overlay-title="Clipboard history" { spawn-sh "~/.config/niri/scripts/fuzzel-menu.sh clipboard"; }
-    Mod+L      repeat=false allow-when-locked=false hotkey-overlay-title="Lock screen" { spawn-sh "~/.config/niri/scripts/lock.sh"; }
+    // allow-when-locked: if hyprlock ever crashes, niri stays locked; Mod+L then starts a new locker.
+    Mod+L      repeat=false allow-when-locked=true hotkey-overlay-title="Lock screen" { spawn-sh "~/.config/niri/scripts/lock.sh"; }
     Mod+Shift+W repeat=false hotkey-overlay-title="Wallpaper picker" { spawn-sh "~/.config/niri/scripts/set_wallpaper.sh"; }
     Mod+Shift+N repeat=false hotkey-overlay-title="Network / VPN menu" { spawn-sh "~/.config/niri/scripts/net-control.sh"; }
 

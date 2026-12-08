@@ -131,8 +131,11 @@
     },
 
     // apple-panel-bl is the screen. Never the other backlight (228600000.dsi.0 = Touch Bar OLED).
+    // The panel emits a udev "change" event on every brightness change and waybar updates from
+    // it at once; the poll (default every 2 s) is only a fallback, so once a minute is enough.
     "backlight": {
         "device": "apple-panel-bl",
+        "interval": 60,
         "format": "{icon} {percent}%",
         "format-icons": ["󰃞", "󰃟", "󰃠"],
         "tooltip": false,

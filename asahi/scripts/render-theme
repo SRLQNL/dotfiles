@@ -10,15 +10,18 @@ Writes asahi/theme/GENERATED.txt listing every generated file.
 Usage: render-theme [--check] [theme-name]   (default theme: nocturne)
   --check  exit 1 if any generated file is out of date (no writes)
 """
+import argparse
 import pathlib
 import re
 import sys
 import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # asahi/
-args = [a for a in sys.argv[1:] if not a.startswith("--")]
-check = "--check" in sys.argv
-theme = args[0] if args else "nocturne"
+ap = argparse.ArgumentParser(description="Render theme templates into asahi/stow and asahi/system.")
+ap.add_argument("--check", action="store_true", help="exit 1 if a generated file is out of date (no writes)")
+ap.add_argument("theme", nargs="?", default="nocturne", help="theme file theme/<name>.toml")
+a = ap.parse_args()
+check, theme = a.check, a.theme
 
 data = tomllib.loads((ROOT / "theme" / f"{theme}.toml").read_text())
 tokens: dict[str, str] = {}
@@ -37,6 +40,7 @@ for section in ("fonts", "shape"):
 pattern = re.compile(r"\{\{\s*([a-z0-9_]+(?:\.[a-z]+)?)\s*\}\}")
 tmpl_root = ROOT / "theme" / "templates"
 generated, stale, errors = [], [], []
+pending: list[tuple[pathlib.Path, str, int]] = []   # written only if every template renders
 for tmpl in sorted(tmpl_root.rglob("*.tmpl")):
     rel = tmpl.relative_to(tmpl_root).with_suffix("")  # strip .tmpl
     # templates/_system/<path> -> system/<path>; everything else -> stow/<pkg>/<path>
@@ -57,14 +61,17 @@ for tmpl in sorted(tmpl_root.rglob("*.tmpl")):
     if out.exists() and out.read_text() == text:
         continue
     stale.append(str(out.relative_to(ROOT)))
-    if not check:
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(text)
-        mode = tmpl.stat().st_mode & 0o777
-        out.chmod(mode)
+    pending.append((out, text, tmpl.stat().st_mode & 0o777))
 
-if errors:
+if errors:                       # nothing has been written yet: configs in $HOME stay intact
     sys.exit("\n".join(errors))
+if not check:
+    for out, text, mode in pending:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        tmp = out.with_name(out.name + ".render-tmp")
+        tmp.write_text(text)
+        tmp.chmod(mode)
+        tmp.replace(out)        # atomic: a reader never sees a half-written config
 if check:
     if stale:
         print("out of date:\n  " + "\n  ".join(stale))

@@ -42,7 +42,7 @@ sudo scripts/system-apply safe
 | [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | Ограничения Apple Silicon и Asahi |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | История изменений |
 | [AGENTS.md](AGENTS.md) | Правила для ИИ-агентов, которые правят этот каталог |
-| `docs/research/` | Отчёты исследования (этап A, на английском) |
+| `docs/research/` | Отчёты исследования (этап A, на английском). Только на этой машине: в git не попадают, потому что подробно описывают её |
 
 ## Как менять
 
@@ -51,4 +51,4 @@ sudo scripts/system-apply safe
 - **Новый конфиг приложения.** Создайте пакет `stow/<имя>/` и запустите `scripts/apply <имя>`.
 - **После любых правок:** `scripts/check`.
 
-Пуш в GitHub делает только владелец: хук `pre-push` блокирует его, пока не задан `ALLOW_PUSH=yes-<дата>`.
+Пуш в GitHub делает только владелец. Хук `pre-push` (`scripts/git-hooks/secret-scan`) проверяет отправляемые коммиты на секреты и просит ввести `push` в терминале; без терминала (агенты, скрипты) пуш запрещён.

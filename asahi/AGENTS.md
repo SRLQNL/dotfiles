@@ -10,9 +10,10 @@ The old Void/runit/NVIDIA setup outside `asahi/` is history/reference only — *
    (hotkeys, apps, window logic). Do not swap tools for ones you like better. Visual changes go
    through `theme/nocturne.toml` + templates, never as one-off hex values.
 2. **No secrets in git.** Never read, print or commit Happ configs, `~/.config/gh/hosts.yml`, `~/.npmrc`,
-   `~/.claude*`, SSH keys, NetworkManager connection files. A pre-commit hook scans staged diffs
-   (`scripts/git-hooks/`). Never commit public IPs, SSIDs or the owner's e-mail.
-3. **Never push.** A pre-push hook blocks it; only the owner pushes. Never rewrite `main`.
+   `~/.claude*`, SSH keys, NetworkManager connection files. `scripts/git-hooks/secret-scan` runs as
+   pre-commit (staged diff) and pre-push; `scripts/check` runs it on the whole tree. Never commit
+   public IPs, SSIDs, MACs or the owner's e-mail. `docs/research/` is local-only (gitignored).
+3. **Never push.** The pre-push hook refuses without an interactive terminal; only the owner pushes. Never rewrite `main`.
 4. **Hardware safety (Asahi):** never touch speakersafetyd, asahi-audio, alsa-ucm-conf-asahi or
    pipewire/wireplumber device configs; never spawn pipewire/wireplumber manually; never write
    `/sys/class/backlight/228600000.dsi.0` (Touch Bar OLED — always use `brightnessctl -d apple-panel-bl`);
@@ -34,9 +35,9 @@ asahi/
   system/                reference copies of /etc files; installed only by scripts/system-apply (root)
   packages/              desktop.txt (repo), aur.txt, vendor.txt (Happ), removed.txt
   scripts/               apply (stow), render-theme, system-apply, check (QA), measure.sh, gen-wallpaper,
-                         make-icon-theme, gsettings-apply, tests/, git-hooks/
+                         make-icon-theme, gsettings-apply, make-fastfetch-logo, tests/, git-hooks/secret-scan
   docs/                  ARCHITECTURE, PREFERENCES, KEYBINDINGS, PACKAGES, DECISIONS, INSTALL,
-                         ROLLBACK, TESTING, LIMITATIONS, CHANGELOG, research/ (Stage A reports)
+                         ROLLBACK, TESTING, LIMITATIONS, CHANGELOG, research/ (Stage A reports, local only)
 ```
 
 ## Stow packages (one owner each; a package may share a target directory with another
@@ -44,7 +45,7 @@ package thanks to `--no-folding`, but never the same file)
 | package | target files |
 |---|---|
 | niri | `~/.config/niri/*.kdl` (theme.kdl generated), `~/.config/niri/scripts/{toggle-large.sh,float-center-daemon.py,lock.sh,set_wallpaper.sh,load_wallpaper.sh,net-control.sh}` |
-| menus | `~/.config/niri/scripts/{fuzzel-menu.sh,power-menu.sh}` |
+| menus | `~/.config/niri/scripts/{fuzzel-menu.sh,power-menu.sh,clip-thumb}` |
 | waybar, swaync, fuzzel, foot | their `~/.config/<app>/` |
 | session | `~/.config/systemd/user/*`, `~/.config/environment.d/*`, `~/.config/xdg-desktop-portal/*`, `~/.config/autostart/*` overrides |
 | shell | `~/.zshrc`, `~/.zprofile`, `~/.bashrc`, `~/.hushlogin`, `~/.config/starship.toml` |

@@ -18,10 +18,17 @@ sudo umount /mnt/btrfs-top
 
 ```bash
 mkdir -p ~/Projects && cd ~/Projects
-git clone https://github.com/<owner>/dotfiles.git && cd dotfiles
+git clone https://github.com/SRLQNL/dotfiles.git && cd dotfiles
 git switch asahi-niri
-cp asahi/scripts/git-hooks/pre-commit asahi/scripts/git-hooks/pre-push .git/hooks/
+install -m755 asahi/scripts/git-hooks/secret-scan .git/hooks/pre-commit
+install -m755 asahi/scripts/git-hooks/secret-scan .git/hooks/pre-push
 ```
+
+Хук `secret-scan` работает в двух ролях:
+- **pre-commit** — проверяет добавленные строки на токены, VPN-ссылки, ключи, e-mail, публичные IP и MAC;
+- **pre-push** — проверяет то же во всех отправляемых коммитах и спрашивает подтверждение в терминале. Без терминала (агенты, скрипты) push запрещён.
+
+Значения находок никогда не печатаются.
 
 ## 2. Пакеты
 
@@ -33,8 +40,11 @@ grep -vE '^\s*(#|$)' packages/desktop.txt | sed 's/\s*#.*//' | sudo pacman -S --
 Пакеты из AUR. Помощник AUR не используется. Перед сборкой прочитайте `PKGBUILD`:
 
 ```bash
+mkdir -p ~/.cache/aur
 for p in otf-geist otf-geist-mono phinger-cursors; do
-  git clone https://aur.archlinux.org/$p.git /tmp/$p && (cd /tmp/$p && less PKGBUILD && makepkg -si)
+  d=~/.cache/aur/$p
+  if [ -d "$d" ]; then git -C "$d" pull --ff-only; else git clone https://aur.archlinux.org/$p.git "$d"; fi
+  (cd "$d" && less PKGBUILD && makepkg -si --needed)
 done
 ```
 
@@ -49,8 +59,9 @@ git clone --depth 1 https://github.com/ohmyzsh/ohmyzsh.git ~/.oh-my-zsh   # бе
 scripts/apply --dry-run          # покажет, что будет связано и какие файлы уйдут в бэкап
 scripts/apply                    # рендер темы, бэкап конфликтов, stow, включение user-юнитов
 scripts/make-icon-theme          # ~/.local/share/icons/Papirus-Dark-Violet
-scripts/gen-wallpaper            # ~/wallpapers/nocturne.png и nocturne-blur.png
-scripts/gsettings-apply          # тема GTK, иконки, курсор, шрифты в dconf
+scripts/gen-wallpaper            # ~/wallpapers/nocturne.png и nocturne-blur.png (каталог по умолчанию)
+scripts/gsettings-apply          # тема GTK, иконки, курсор, шрифты, «без недавних файлов» в dconf
+scripts/make-fastfetch-logo      # только если сменился шрифт/размер foot или масштаб экрана
 chsh -s /usr/bin/zsh
 ```
 
@@ -59,6 +70,7 @@ chsh -s /usr/bin/zsh
 ```bash
 sudo scripts/system-apply safe   # tiny-dfr, zram, только NetworkManager, bluetooth,
                                  # PAM gnome-keyring, обои для greeter, файлы greetd
+sudo scripts/system-apply sysctl # hardening ядра из Void + настройка swap под zram, без core-файлов
 sudo scripts/system-apply greetd-enable   # экран входа со следующей загрузки
 ```
 
@@ -86,6 +98,8 @@ systemctl --user restart xdg-desktop-portal
 ```
 
 Перелогин всё равно нужен: он подхватывает `environment.d` и PAM keyring и убирает зависшие процессы niri.
+
+После смены шрифта, его размера в foot или масштаба экрана перерисуйте логотип fastfetch: sixel рисуется в пикселях устройства. Узнать размер ячейки: `printf '\e[16t'` в foot (ответ `ESC[6;<h>;<w>t`), затем `scripts/make-fastfetch-logo --cell <w>x<h>` и число колонок из вывода — в `logo.width` в `stow/cli/.config/fastfetch/config.jsonc`.
 
 ## 6. Что настраивается вручную
 

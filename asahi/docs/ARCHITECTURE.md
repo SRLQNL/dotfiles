@@ -35,7 +35,7 @@ MacBook Pro 13″ M1 2020 (J293), Arch Linux ARM + Asahi ALARM, BTRFS (`@`, `@ho
 |---|---|---|
 | Композитор | niri 26.04 | `niri/.config/niri/{config,hardware,theme,binds,rules}.kdl` |
 | Панель | waybar 0.16 | `waybar/.config/waybar/{config.jsonc,style.css}` |
-| Лаунчер, меню, буфер | fuzzel 1.15 + скрипты | `fuzzel/…/fuzzel.ini`, `menus/…/scripts/{fuzzel-menu,power-menu}.sh` |
+| Лаунчер, меню, буфер | fuzzel 1.15 + скрипты | `fuzzel/…/fuzzel.ini`, `menus/…/scripts/{fuzzel-menu,power-menu}.sh`, `clip-thumb` (миниатюры 256 px) |
 | Уведомления | swaync 0.12 (mako удалён) | `swaync/.config/swaync/{config.json,style.css}` |
 | Терминал | foot 1.28 | `foot/.config/foot/foot.ini` |
 | Шелл | zsh + Oh-My-Zsh (`git`) + starship + zoxide | `shell/{.zshrc,.zprofile,.bashrc}`, `shell/.config/starship.toml` |
@@ -58,7 +58,7 @@ MacBook Pro 13″ M1 2020 (J293), Arch Linux ARM + Asahi ALARM, BTRFS (`@`, `@ho
 | Шрифты | Geist / Geist Mono, Symbols Nerd Font, Noto (эмодзи, CJK) | `look/.config/fontconfig/fonts.conf` |
 | Иконки и курсор | Papirus-Dark-Violet (своя тема поверх Papirus), phinger-cursors-light 24 | `scripts/make-icon-theme`, `look/.icons/default` |
 | Touch Bar | tiny-dfr 0.3.7 | `system/tiny-dfr/config.toml` → `/etc/tiny-dfr/` |
-| Обои | awww + выбор в fuzzel, состояние в `~/.local/state/niri/` | `scripts/{set,load}_wallpaper.sh` |
+| Обои | awww + выбор в fuzzel, состояние в `~/.local/state/niri/` (`current-wallpaper` — ссылка для hyprlock) | `scripts/{set,load}_wallpaper.sh` |
 | Swap | zram (zstd, ½ ОЗУ) | `system/systemd/zram-generator.conf` |
 | Локаль | `LANG=en_US.UTF-8`, раскладки us/ru, английские XDG-папки | `apps/.config/user-dirs.*` |
 
@@ -73,8 +73,9 @@ asahi/
   system/              файлы для /etc; ставит scripts/system-apply (root, с бэкапом)
   packages/            списки пакетов (repo, AUR, vendor, удалённые)
   scripts/             apply · check · system-apply · render-theme · gen-wallpaper ·
-                       make-icon-theme · gsettings-apply · measure.sh · tests/ · git-hooks/
-  docs/                эта документация + research/ (отчёты этапа A)
+                       make-icon-theme · gsettings-apply · make-fastfetch-logo · measure.sh ·
+                       tests/ · git-hooks/secret-scan (pre-commit + pre-push)
+  docs/                эта документация; research/ (отчёты этапа A) — только локально, не в git
 ```
 
 ## Потоки

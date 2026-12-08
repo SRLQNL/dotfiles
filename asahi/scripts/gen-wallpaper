@@ -149,7 +149,8 @@ def write_atomic(path: pathlib.Path, data: bytes) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("outdir")
+    ap.add_argument("outdir", nargs="?", default=str(pathlib.Path.home() / "wallpapers"),
+                    help="output directory (default ~/wallpapers)")
     ap.add_argument("--size", default="2560x1600", help="WxH in device pixels (default 2560x1600)")
     ap.add_argument("--only", choices=sorted(VARIANTS), help="render just one variant")
     ap.add_argument("--theme", default="nocturne", help="theme/<name>.toml (default nocturne)")

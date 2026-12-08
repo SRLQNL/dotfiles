@@ -20,9 +20,12 @@ WIN_H=$(echo "$WINDOW_INFO" | jq -r '.layout.window_size[1] // 0')
 # Detect fullscreen via window_size == output size. tile_size is unreliable for this:
 # when fullscreen niri may still report tile_size as the tiling-area size (output minus
 # struts/gaps/panels), which equals a maximized-tiling window and causes false negatives.
+# Allow 1 px: with fractional scale (1.75 on the MacBook) the output is 1462.86 logical px,
+# reported truncated (1462), while the fullscreen window reports 1463.
+DW=$(( WIN_W - OUTPUT_W )); DH=$(( WIN_H - OUTPUT_H ))
 if [[ "$IS_FLOATING" != "true" ]] \
     && (( OUTPUT_W > 0 && OUTPUT_H > 0 )) \
-    && (( WIN_W == OUTPUT_W && WIN_H == OUTPUT_H )); then
+    && (( DW >= -1 && DW <= 1 && DH >= -1 && DH <= 1 )); then
     niri msg action fullscreen-window
     sleep 0.05
     # niri restores pre-fullscreen state: if window was floating before going

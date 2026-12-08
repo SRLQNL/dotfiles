@@ -169,6 +169,10 @@ function grp(pid,   c, a, n, u) {
     a = ppid[a]; n++
   }
   if (c == "Command Spawner") return "niri-spawn-leak"
+  # session helpers started as systemd user units (stage D). float-center is python3 and keeps
+  # a "niri msg event-stream" child, which must not count as the compositor.
+  if (c == "niri" && comm[ppid[pid]] == "python3") return "session-daemons"
+  if (c ~ /^(nm-applet|awww-daemon|awww|wl-paste|wl-clip-persist|cliphist|swaync-client|python3|hyprlock)$/) return "session-daemons"
   if (c ~ /^(niri|Xwayland|xwayland-satell)$/) return "compositor"
   if (c ~ /^(waybar|fuzzel|mako|swaync|dunst|fnott|swayidle|swaybg)$/) return "panel-launcher-notify"
   if (c ~ /^(xray|sing-box|v2ray|tun2socks|hysteria)$/) return "vpn"

@@ -31,6 +31,6 @@ selection=$(printf 'Shutdown\nReboot\nLogout\nSuspend\n' \
 case $selection in
     Shutdown) exec systemctl poweroff ;;
     Reboot) exec systemctl reboot ;;
-    Logout) exec niri msg action quit --skip-confirmation ;;
+    Logout) exec niri msg action quit ;;   # niri asks for confirmation, as before
     Suspend) exec systemctl suspend ;;
 esac

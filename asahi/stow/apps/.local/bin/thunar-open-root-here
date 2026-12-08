@@ -1,21 +1,10 @@
 #!/bin/sh
-
-target="$1"
-[ -n "$target" ] || target="$PWD"
-[ -d "$target" ] || target="$(dirname "$target")"
-
-pkexec_bin=$(command -v pkexec) || {
-  printf 'missing command: pkexec\n' >&2
-  exit 1
-}
-
-thunar_bin=$(command -v thunar || command -v Thunar) || {
-  printf 'missing command: thunar\n' >&2
-  exit 1
-}
-
-exec "$pkexec_bin" env \
-  WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
-  XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" \
-  DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-}" \
-  "$thunar_bin" "$target"
+# Thunar action "Open as Root": open the folder through the gvfs admin backend (admin://).
+# Thunar keeps running as you; gvfsd-admin asks polkit once and does the file operations as
+# root. Unlike the Void version (pkexec thunar), no root GUI process sits on the Wayland
+# session, where any app could drive it with synthetic input.
+target=${1:-$PWD}
+[ -d "$target" ] || target=$(dirname -- "$target")
+target=$(realpath -- "$target") || exit 1
+uri=$(python3 -I -c 'import sys, urllib.parse; print("admin://" + urllib.parse.quote(sys.argv[1]))' "$target") || exit 1
+exec thunar "$uri"

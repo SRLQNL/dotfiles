@@ -10,6 +10,7 @@ Usage: gsettings-apply [--dry-run | --check] [theme-name]
   --dry-run  print the gsettings commands, change nothing
   --check    exit 1 if any key differs from the wanted value, change nothing
 """
+import argparse
 import configparser
 import pathlib
 import shutil
@@ -18,10 +19,13 @@ import sys
 import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent  # asahi/
-args = [a for a in sys.argv[1:] if not a.startswith("--")]
-dry = "--dry-run" in sys.argv
-check = "--check" in sys.argv
-theme = args[0] if args else "nocturne"
+ap = argparse.ArgumentParser(description="Apply the theme to GSettings (unknown options are an error).")
+mode = ap.add_mutually_exclusive_group()
+mode.add_argument("--dry-run", action="store_true", help="print the gsettings commands, change nothing")
+mode.add_argument("--check", action="store_true", help="exit 1 if any key differs, change nothing")
+ap.add_argument("theme", nargs="?", default="nocturne", help="theme file theme/<name>.toml")
+a = ap.parse_args()
+dry, check, theme = a.dry_run, a.check, a.theme
 
 
 def die(msg: str) -> None:
@@ -60,10 +64,16 @@ WANT: list[tuple[str, str, object]] = [
     (IFACE, "font-antialiasing", "grayscale"),
     (IFACE, "font-hinting", HINTING[hintstyle]),
     ("org.gnome.desktop.wm.preferences", "button-layout", gtk["gtk-decoration-layout"]),
+    # Void dotfiles: gtk-recent-files-enabled=false. On Wayland GTK 3/4 read these keys
+    # instead of settings.ini, so "no recent files" has to be set here as well.
+    ("org.gnome.desktop.privacy", "remember-recent-files", False),
+    ("org.gnome.desktop.privacy", "recent-files-max-age", 0),
 ]
 
 
 def gvariant(v: object) -> str:
+    if isinstance(v, bool):          # before int: bool is a subclass of int
+        return "true" if v else "false"
     if isinstance(v, int):
         return str(v)
     s = str(v).replace("\\", "\\\\").replace("'", "\\'")

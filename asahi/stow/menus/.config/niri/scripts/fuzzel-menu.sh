@@ -7,7 +7,7 @@
 # Any other fuzzel (power menu, wallpaper picker, ...) is closed and replaced.
 #
 # Clipboard: cliphist list + image thumbnails decoded once (gawk) into
-# ~/.cache/cliphist/thumbnails. Alt+1 (custom-1, exit 10) deletes the entry;
+# ~/.cache/cliphist/thumbnails-v2 (256 px, made by clip-thumb). Alt+1 (custom-1, exit 10) deletes the entry;
 # Alt+0 (fuzzel's default custom-10, exit 19) wipes the history after a confirm.
 # Needs: fuzzel, cliphist, gawk, wl-clipboard (notify-send optional).
 set -eu
@@ -79,8 +79,11 @@ clipboard_menu() {
         return 0
     fi
 
-    thumbnail_dir=${XDG_CACHE_HOME:-$HOME/.cache}/cliphist/thumbnails
+    # v2: thumbnails are downscaled to 256 px by clip-thumb (v1 cached full-size images).
+    thumbnail_dir=${XDG_CACHE_HOME:-$HOME/.cache}/cliphist/thumbnails-v2
+    thumber=${0%/*}/clip-thumb
     mkdir -p "$thumbnail_dir"
+    rm -rf "${thumbnail_dir%-v2}" 2>/dev/null
 
     cliphist_list=$(cliphist list 2>/dev/null) || cliphist_list=
     if [ -z "$cliphist_list" ]; then
@@ -94,8 +97,8 @@ clipboard_menu() {
     thumbnail_awk='
 /^[0-9]+\s<meta http-equiv=/ { next }
 match($0, /^([0-9]+)\s(\[\[\s)?binary.*(jpg|jpeg|png|bmp)/, grp) {
-    file = grp[1] "." grp[3]
-    system("[ -f \"$FUZZEL_MENU_THUMBS/" file "\" ] || printf \"%s\\t\" " grp[1] " | cliphist decode > \"$FUZZEL_MENU_THUMBS/" file "\"")
+    file = grp[1] ".png"          # clip-thumb always writes PNG (fuzzel icons: PNG/SVG only)
+    system("[ -f \"$FUZZEL_MENU_THUMBS/" file "\" ] || printf \"%s\\t\" " grp[1] " | cliphist decode | \"$FUZZEL_MENU_THUMBER\" \"$FUZZEL_MENU_THUMBS/" file "\"")
     print $0 "\0icon\x1f" ENVIRON["FUZZEL_MENU_THUMBS"] "/" file
     next
 }
@@ -103,7 +106,7 @@ match($0, /^([0-9]+)\s(\[\[\s)?binary.*(jpg|jpeg|png|bmp)/, grp) {
 
     set +e
     item=$(printf '%s\n' "$cliphist_list" \
-        | FUZZEL_MENU_THUMBS=$thumbnail_dir gawk "$thumbnail_awk" \
+        | FUZZEL_MENU_THUMBS=$thumbnail_dir FUZZEL_MENU_THUMBER=$thumber gawk "$thumbnail_awk" \
         | fuzzel --dmenu \
             --prompt " " \
             --placeholder "Clipboard..." \

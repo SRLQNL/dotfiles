@@ -9,8 +9,8 @@
 | Снимки BTRFS (только чтение), сделаны до начала работ | `@snapshots/@-20261208-073212-pre-niri` и `@snapshots/@home-20261208-073212-pre-niri` в корне ФС (subvolid=5) |
 | Архив конфигов пользователя и выбранных файлов `/etc` | `~/.local/state/niri-migration/backup-20261208-073206/` |
 | Файлы, которые заменил `scripts/apply` | `~/.local/state/asahi-dotfiles/backup-<время>/` (те же относительные пути) |
-| Файлы `/etc`, которые заменил `scripts/system-apply` | `/var/backups/asahi-dotfiles/<время>/etc/...` |
-| Старый конфиг niri | `~/.config/niri/config.kdl.bak` и бэкап apply |
+| Файлы `/etc`, которые заменил `scripts/system-apply` | `/var/backups/asahi-dotfiles/<время>/etc/...`. Если `system-apply` запускался несколько раз, исходные файлы — в **самом раннем** каталоге; файл `<путь>.absent` означает, что до изменений файла не было |
+| Конфиг niri до миграции (тот, что работал) | `~/.local/state/asahi-dotfiles/backup-20261208-115338/.config/niri/config.kdl`. `~/.config/niri/config.kdl.bak` — это стоковый пример niri, **не** ваш конфиг |
 | Ветка git | вся работа в `asahi-niri`; `main` не тронута |
 
 ## Уровень 1. Отдельная часть конфигурации
@@ -26,16 +26,32 @@ cp -a ~/.local/state/asahi-dotfiles/backup-<время>/.config/... ~/.config/..
 **niri.**
 - Если сломанный конфиг уже сохранён, niri продолжает работать со старым и показывает ошибку.
 - Проверка: `niri validate`.
-- Быстрый возврат к конфигу до миграции:
+- Откатить свою правку: `git -C ~/Projects/dotfiles checkout -- asahi/stow/niri` — niri перечитает конфиг сам.
+- Полный возврат к конфигу до миграции (крайний случай):
   ```bash
-  scripts/apply --unstow niri && cp ~/.config/niri/config.kdl.bak ~/.config/niri/config.kdl
+  systemctl --user disable --now swayidle    # он вызывает lock.sh из пакета niri
+  scripts/apply --unstow niri
+  cp ~/.local/state/asahi-dotfiles/backup-20261208-115338/.config/niri/config.kdl ~/.config/niri/config.kdl
+  systemctl --user disable --now waybar      # старый конфиг сам запускает waybar (spawn-at-startup)
   ```
+  Без первой строки пропадёт автоблокировка и блокировка перед сном: `swayidle` молча не найдёт `lock.sh`.
 
 **Сервисы сессии:**
 ```bash
 systemctl --user disable --now <unit>
 ```
 Например: `waybar.service`, `swayidle.service`.
+
+**Блокировка зависла / hyprlock упал.** niri остаётся заблокированным (так устроен протокол ext-session-lock), поэтому рабочий стол не откроется. Нажмите **Mod+L**: этот бинд разрешён на экране блокировки и запустит новый hyprlock. Если не помогло — tty2 (уровень 2), там `journalctl --user -u hyprlock`, затем `WAYLAND_DISPLAY=wayland-1 hyprlock &` и вернитесь на tty1 (Ctrl+Alt+Fn+F1).
+
+**Ядро: sysctl-hardening и core-файлы:**
+```bash
+sudo rm /etc/sysctl.d/99-hardening.conf /etc/sysctl.d/99-zram.conf \
+        /etc/systemd/coredump.conf.d/50-no-storage.conf
+sudo reboot                                    # значения ядра вернутся к стандартным
+```
+
+**Vulkan без lavapipe.** Убрать строку `VK_LOADER_DRIVERS_DISABLE` из `stow/session/.config/environment.d/50-desktop.conf` и перезайти.
 
 **Touch Bar.** Удалить файл, и останутся заводские настройки:
 ```bash
@@ -62,7 +78,7 @@ sudo ~/Projects/dotfiles/asahi/scripts/system-apply greetd-disable
 
 ## Уровень 2. Графика не стартует
 
-1. Нажмите **Ctrl+Alt+F2**. Откроется текстовая консоль tty2, это работает и при включённом greetd.
+1. Нажмите **Ctrl+Alt+F2**. На MacBook F-клавиши живут на Touch Bar: зажмите **Fn** (на Touch Bar появятся F1–F12) и нажмите Ctrl+Alt+F2. Touch Bar работает и без графики (tiny-dfr — системная служба). Откроется текстовая консоль tty2, это работает и при включённом greetd. Запасной вариант на случай отказа Touch Bar — USB-клавиатура.
 2. Войдите и откатите проблемную часть, как в уровне 1.
 3. niri можно запустить вручную: `niri-session`.
 
@@ -112,9 +128,17 @@ reboot
 
 Подтомы монтируются по имени (`subvol=@`, `/@/boot`), поэтому загрузчик менять не нужно.
 
+Если после снимка обновлялось ядро (`linux-asahi`), после отката `@` выполните `sudo update-m1n1`. Хук пакета копирует device tree ядра в m1n1 на ESP, а ESP в снимок не входит: без этого m1n1 будет грузить device tree от более нового ядра.
+
 Когда всё заработает, удалите `*-broken-*`: `btrfs subvolume delete`.
 
 ESP (`nvme0n1p4`, m1n1/u-boot) в снимки не входит. Этот проект её не трогал.
+
+## Репозиторий переехал или удалён
+
+Все конфиги в `$HOME` — симлинки в `~/Projects/dotfiles/asahi/stow/`. Если каталог переместить или удалить, симлинки повиснут. Перестанут работать waybar, swaync, хоткеи из новых файлов и, главное, автоблокировка (`swayidle` → `lock.sh`).
+- Проверка: `scripts/check --live` (раздел «links») покажет неполные пакеты.
+- Починка: верните каталог на место или запустите `scripts/apply` из нового места — stow перепривяжет всё к новому пути.
 
 ## Восстановить старую среду на Void
 

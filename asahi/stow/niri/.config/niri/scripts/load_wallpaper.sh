@@ -9,6 +9,7 @@ DEFAULT="$HOME/wallpapers/nocturne.png"
 # Wait (max ~5 s) until awww-daemon answers instead of a fixed sleep.
 for _ in $(seq 50); do awww query >/dev/null 2>&1 && break; sleep 0.1; done
 
+mkdir -p "$STATE_DIR"
 loaded=0
 for f in "$STATE_DIR"/wallpaper_*; do
     [[ -f "$f" ]] || continue
@@ -19,9 +20,11 @@ for f in "$STATE_DIR"/wallpaper_*; do
     fi
 done
 
-if (( loaded == 0 )); then
-    IMG=$(head -n1 "$STATE_DIR/wallpaper" 2>/dev/null || true)
-    [[ -f "${IMG:-}" ]] || IMG="$DEFAULT"
-    [[ -f "$IMG" ]] && awww img "$IMG" --transition-type none
+# Last global choice, else the Nocturne default. It is also what hyprlock shows.
+LAST=$(head -n1 "$STATE_DIR/wallpaper" 2>/dev/null || true)
+[[ -f "${LAST:-}" ]] || LAST="$DEFAULT"
+if (( loaded == 0 )) && [[ -f "$LAST" ]]; then
+    awww img "$LAST" --transition-type none
 fi
+[[ -f "$LAST" ]] && ln -sfn "$LAST" "$STATE_DIR/current-wallpaper"
 exit 0

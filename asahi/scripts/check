@@ -86,13 +86,14 @@ for f in "$STOW"/session/.config/systemd/user/*.service; do
 done
 
 sec "secrets (tracked + untracked files under asahi/)"
-pat='(vless|vmess|trojan|ss|hysteria2?|tuic|happ)://|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_|sk-ant-|BEGIN [A-Z ]*PRIVATE KEY|PrivateKey *=|PresharedKey *=|psk=.'
-# lines that merely define a scan pattern (pat=...) are documentation, not secrets
-hits=$(grep -rInE "$pat" "$ASAHI" --exclude-dir=.git --exclude=check --exclude=pre-commit 2>/dev/null | grep -vE "^[^:]+:[0-9]+:\s*pat=" | cut -d: -f1 | sort -u || true)
-[[ -z "$hits" ]] && ok "no credential patterns" || bad "credential-like content in: $hits"
-ips=$(grep -rIhoE '\b([0-9]{1,3}\.){3}[0-9]{1,3}\b' "$ASAHI" --exclude-dir=.git --exclude-dir=research 2>/dev/null \
-      | grep -vE '^(127\.|0\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|255\.|1\.1\.1\.1$)' | sort -u || true)
-[[ -z "$ips" ]] && ok "no public IPv4 addresses" || warn "public-looking IPv4 addresses: $(echo $ips)"
+# Same rules as the git hooks (secrets, tokens, VPN URIs, e-mails, public IPs, MACs), applied to
+# every file of the asahi/ tree that git would commit (tracked + untracked, minus .gitignore).
+mapfile -t files < <(git -C "$ASAHI" ls-files -co --exclude-standard --full-name -- . | sed "s|^|$(git -C "$ASAHI" rev-parse --show-toplevel)/|")
+if out=$(cd "$ASAHI" && python3 -I scripts/git-hooks/secret-scan --files "${files[@]}" 2>&1); then
+    ok "no secrets / identifying data in ${#files[@]} committable files"
+else
+    bad "secret-scan: $(echo "$out" | grep -E '^  ' | head -5 | tr -s ' ' | paste -sd ';')"
+fi
 
 if ((LIVE)); then
     sec "live: links"

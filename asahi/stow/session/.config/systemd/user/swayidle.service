@@ -1,17 +1,21 @@
 [Unit]
-Description=Idle manager: lock at 5 min, screen off at 5.5 min, lock before sleep
+Description=Idle manager: lock at 5 min, screen and keyboard light off at 5.5 min, lock around sleep
 PartOf=graphical-session.target
 After=graphical-session.target
 Requisite=graphical-session.target
 
 [Service]
-# Same timings as the Void dotfiles. "lock" fires on `loginctl lock-session` (idle timeout,
-# lid/suspend via before-sleep) so there is one locking path: lock.sh -> hyprlock.
+# Void dotfiles: lock at 300 s, lock before sleep and after resume. New on the MacBook: at 330 s
+# the panel powers off and the keyboard backlight goes dark (restored on activity).
+# Every event goes through lock.sh, which starts hyprlock detached (as hyprlock.service), so
+# -w only waits for the short lock.sh itself — never for the lock screen.
 ExecStart=/usr/bin/swayidle -w \
     timeout 300 'loginctl lock-session' \
     timeout 330 'niri msg action power-off-monitors' \
+    timeout 330 'brightnessctl -q -d kbd_backlight -s set 0' resume 'brightnessctl -q -d kbd_backlight -r' \
     lock '%h/.config/niri/scripts/lock.sh' \
-    before-sleep '%h/.config/niri/scripts/lock.sh --sleep'
+    before-sleep '%h/.config/niri/scripts/lock.sh --sleep' \
+    after-resume '%h/.config/niri/scripts/lock.sh'
 Restart=on-failure
 RestartSec=2
 

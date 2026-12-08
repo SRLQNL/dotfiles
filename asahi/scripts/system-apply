@@ -7,15 +7,21 @@
 #   network      disable systemd-networkd (+socket, wait-online); NetworkManager stays the only manager
 #   bluetooth    enable + start bluetooth.service
 #   keyring      pam_gnome_keyring in /etc/pam.d/login and /etc/pam.d/greetd (unlock keyring at login)
+#   sysctl       /etc/sysctl.d/99-hardening.conf (Void hardening) + 99-zram.conf (swap tuning for zram)
+#                + /etc/systemd/coredump.conf.d/50-no-storage.conf (no core files)
 #   backgrounds  /usr/share/backgrounds/nocturne/*.png (readable by the greeter user)
 #   greeter      install greetd/ReGreet files into /etc/greetd (does NOT enable greetd)
 #   greetd-enable   enable greetd for the NEXT boot (never started from inside a running session)
 #   greetd-disable  back to text login on tty1
-#   safe         = tiny-dfr zram network bluetooth keyring backgrounds greeter
+#   safe         = tiny-dfr zram network bluetooth keyring backgrounds greeter  (sysctl is separate)
 #
 # Never touched: partitions, bootloader, kernel, speakersafetyd/asahi-audio, Happ, mirrors,
 # sudo, package signing. Backups: /var/backups/asahi-dotfiles/<timestamp>/<original path>.
+# Every input file (repo or ~/wallpapers, both user-writable) is first copied into a root-only
+# work dir and must be a regular file there: a symlink planted in their place cannot make root
+# read or install anything else.
 set -euo pipefail
+umask 022
 
 ASAHI="$(cd "$(dirname "$0")/.." && pwd)"
 SYS="$ASAHI/system"
@@ -23,39 +29,59 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 BK="/var/backups/asahi-dotfiles/$STAMP"
 
 [[ $EUID -eq 0 ]] || { echo "system-apply: run with sudo" >&2; exit 1; }
-(($#)) || { sed -n '2,19p' "$0"; exit 2; }
+(($#)) || { sed -n '2,23p' "$0"; exit 2; }
+WORK=$(mktemp -d /run/asahi-system-apply.XXXXXX)      # root-owned, 0700
+trap 'rm -rf -- "$WORK"' EXIT
 
 say()  { printf '\033[1;35m::\033[0m %s\n' "$*"; }
 fail() { printf '\033[1;31m!!\033[0m %s\n' "$*" >&2; exit 1; }
 
-backup() { # backup <abs path>   (no-op if missing)
-    [[ -e "$1" || -L "$1" ]] || return 0
-    mkdir -p "$BK$(dirname "$1")"
-    cp -a -- "$1" "$BK$1"
-    say "backup $1 -> $BK$1"
+backup() { # backup <abs path>   (records "absent" if missing, so restore knows to delete)
+    mkdir -p "$BK$(dirname "$1")" || fail "cannot create backup dir for $1"
+    if [[ -e "$1" || -L "$1" ]]; then
+        cp -a -- "$1" "$BK$1" || fail "backup of $1 failed — nothing changed"
+        say "backup $1 -> $BK$1"
+    else
+        : > "$BK$1.absent" || fail "cannot record absence of $1"
+    fi
 }
 
-restore() { # restore <abs path>  (from this run's backup, or remove if it did not exist)
-    if [[ -e "$BK$1" ]]; then cp -a -- "$BK$1" "$1"; else rm -f -- "$1"; fi
+restore() { # restore <abs path>  (from this run's backup)
+    if [[ -e "$BK$1" ]]; then cp -a -- "$BK$1" "$1"
+    elif [[ -e "$BK$1.absent" ]]; then rm -f -- "$1"
+    else fail "no backup of $1 in $BK — restore it by hand"; fi
 }
 
-install_file() { # install_file <src> <dst> <mode>
-    if [[ -f "$2" ]] && cmp -s "$1" "$2"; then say "unchanged $2"; return 1; fi
+stage() { # stage <src> -> prints a root-only copy; the copy (not the path) must be a regular file
+    local dst; dst="$WORK/$(printf '%s' "$1" | md5sum | cut -c1-12)-${1##*/}"
+    cp -P -- "$1" "$dst" 2>/dev/null || fail "cannot read $1"
+    [[ -f "$dst" && ! -L "$dst" ]] || fail "$1 is not a regular file (symlink?) — refusing"
+    printf '%s\n' "$dst"
+}
+
+CHANGED=0
+install_file() { # install_file <staged src> <dst> <mode>   sets CHANGED=1 if it wrote <dst>
+    CHANGED=0
+    if [[ -f "$2" && ! -L "$2" ]] && cmp -s "$1" "$2"; then say "unchanged $2"; return 0; fi
     backup "$2"
-    install -D -m "$3" -o root -g root "$1" "$2"
+    install -D -m "$3" -o root -g root "$1" "$2.asahi-new" || fail "cannot write $2"
+    mv -f -- "$2.asahi-new" "$2" || fail "cannot replace $2"
+    CHANGED=1
     say "installed $2"
 }
 
 step_tiny_dfr() {
-    local dst=/etc/tiny-dfr/config.toml
-    python3 -I - "$SYS/tiny-dfr/config.toml" <<'EOF' || fail "tiny-dfr config does not match the shipped key types"
+    local dst=/etc/tiny-dfr/config.toml src
+    src=$(stage "$SYS/tiny-dfr/config.toml")
+    python3 -I - "$src" <<'EOF' || fail "tiny-dfr config does not match the shipped key types"
 import sys, tomllib
 base = tomllib.load(open("/usr/share/tiny-dfr/config.toml", "rb"))
 new = tomllib.load(open(sys.argv[1], "rb"))
 for k, v in new.items():
     assert k in base and type(v) is type(base[k]), k
 EOF
-    install_file "$SYS/tiny-dfr/config.toml" "$dst" 644 || return 0
+    install_file "$src" "$dst" 644
+    ((CHANGED)) || return 0
     systemctl restart tiny-dfr.service
     sleep 3
     if ! systemctl -q is-active tiny-dfr.service \
@@ -69,7 +95,8 @@ EOF
 }
 
 step_zram() {
-    install_file "$SYS/systemd/zram-generator.conf" /etc/systemd/zram-generator.conf 644 || true
+    local src; src=$(stage "$SYS/systemd/zram-generator.conf")
+    install_file "$src" /etc/systemd/zram-generator.conf 644
     systemctl daemon-reload
     # the swap unit is activated asynchronously after the device is formatted: start it explicitly
     systemctl start systemd-zram-setup@zram0.service dev-zram0.swap
@@ -101,14 +128,15 @@ pam_add() { # pam_add <file>
     [[ -f "$f" ]] || fail "$f missing"
     if grep -q pam_gnome_keyring.so "$f"; then say "unchanged $f"; return 0; fi
     backup "$f"
-    local tmp; tmp=$(mktemp)
+    local tmp="$WORK/pam-${f##*/}"
     awk '
         { print }
         /^auth[ \t]+include[ \t]+system-local-login/    { print "auth       optional     pam_gnome_keyring.so" }
         /^session[ \t]+include[ \t]+system-local-login/ { print "session    optional     pam_gnome_keyring.so auto_start" }
     ' "$f" > "$tmp"
     grep -c pam_gnome_keyring.so "$tmp" | grep -qx 2 || { rm -f "$tmp"; fail "$f: unexpected layout, not changed"; }
-    install -m 644 -o root -g root "$tmp" "$f"; rm -f "$tmp"
+    install -m 644 -o root -g root "$tmp" "$f.asahi-new" && mv -f -- "$f.asahi-new" "$f" \
+        || fail "$f: write failed (backup in $BK)"
     say "pam_gnome_keyring added to $f"
 }
 
@@ -117,29 +145,50 @@ step_keyring() {
     pam_add /etc/pam.d/greetd
 }
 
+step_sysctl() {
+    local f src
+    for f in sysctl.d/99-hardening.conf sysctl.d/99-zram.conf; do
+        src=$(stage "$SYS/$f")
+        # every key must exist on this kernel (a typo would be silently ignored at boot)
+        while IFS='=' read -r k _; do
+            k=${k//[[:space:]]/}; [[ -z $k || $k == \#* ]] && continue
+            [[ -e /proc/sys/${k//.//} ]] || fail "$f: unknown sysctl $k"
+        done < "$src"
+        install_file "$src" "/etc/$f" 644
+        sysctl -q -p "/etc/$f" || { restore "/etc/$f"; fail "sysctl rejected /etc/$f — restored"; }
+    done
+    src=$(stage "$SYS/systemd/coredump.conf.d/50-no-storage.conf")
+    install_file "$src" /etc/systemd/coredump.conf.d/50-no-storage.conf 644
+    say "sysctl: $(sysctl -n kernel.kptr_restrict kernel.unprivileged_bpf_disabled vm.swappiness vm.page-cluster | paste -sd' ')" \
+        "(kptr_restrict unpriv_bpf swappiness page-cluster)"
+}
+
 step_backgrounds() {
     local src="${SUDO_USER:+$(getent passwd "$SUDO_USER" | cut -d: -f6)}/wallpapers"
     [[ -f "$src/nocturne.png" && -f "$src/nocturne-blur.png" ]] \
         || fail "generate wallpapers first: scripts/gen-wallpaper (expects $src/nocturne{,-blur}.png)"
-    install -D -m 644 -o root -g root "$src/nocturne.png" /usr/share/backgrounds/nocturne/nocturne.png
-    install -D -m 644 -o root -g root "$src/nocturne-blur.png" /usr/share/backgrounds/nocturne/nocturne-blur.png
+    local f
+    for f in nocturne.png nocturne-blur.png; do
+        local staged; staged=$(stage "$src/$f")
+        install_file "$staged" "/usr/share/backgrounds/nocturne/$f" 644
+    done
     say "backgrounds in /usr/share/backgrounds/nocturne"
 }
 
 step_greeter() {
     local f
+    local -A st
     for f in config.toml regreet.toml regreet.css niri-greeter.kdl; do
         [[ -f "$SYS/greetd/$f" ]] || fail "missing $SYS/greetd/$f (run scripts/render-theme)"
+        st[$f]=$(stage "$SYS/greetd/$f")
     done
-    # Validate before installing: niri config and TOML syntax.
-    runuser -u greeter -- niri validate -c "$SYS/greetd/niri-greeter.kdl" >/dev/null 2>&1 \
-        || niri validate -c "$SYS/greetd/niri-greeter.kdl" || fail "niri-greeter.kdl invalid"
+    # Validate the staged copies (exactly what gets installed): niri config and TOML syntax.
+    niri validate -c "${st[niri-greeter.kdl]}" >/dev/null 2>&1 || fail "niri-greeter.kdl invalid"
     python3 -I -c 'import sys,tomllib; [tomllib.load(open(p,"rb")) for p in sys.argv[1:]]' \
-        "$SYS/greetd/config.toml" "$SYS/greetd/regreet.toml" || fail "greetd TOML invalid"
-    for f in regreet.toml regreet.css niri-greeter.kdl; do
-        install_file "$SYS/greetd/$f" "/etc/greetd/$f" 644 || true
+        "${st[config.toml]}" "${st[regreet.toml]}" || fail "greetd TOML invalid"
+    for f in regreet.toml regreet.css niri-greeter.kdl config.toml; do
+        install_file "${st[$f]}" "/etc/greetd/$f" 644
     done
-    install_file "$SYS/greetd/config.toml" /etc/greetd/config.toml 644 || true
     systemd-tmpfiles --create /usr/lib/tmpfiles.d/regreet.conf
     say "greeter files installed (greetd not enabled; use: system-apply greetd-enable)"
 }
@@ -164,6 +213,7 @@ for s in "$@"; do
         network) step_network ;;
         bluetooth) step_bluetooth ;;
         keyring) step_keyring ;;
+        sysctl) step_sysctl ;;
         backgrounds) step_backgrounds ;;
         greeter) step_greeter ;;
         greetd-enable) step_greetd_enable ;;
