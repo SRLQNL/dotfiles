@@ -71,6 +71,7 @@ chsh -s /usr/bin/zsh
 sudo scripts/system-apply safe   # tiny-dfr, zram, только NetworkManager, bluetooth,
                                  # PAM gnome-keyring, обои для greeter, файлы greetd
 sudo scripts/system-apply sysctl # hardening ядра из Void + настройка swap под zram, без core-файлов
+sudo scripts/system-apply happ-perms      # /opt/happ → root (после установки или обновления Happ)
 sudo scripts/system-apply greetd-enable   # экран входа со следующей загрузки
 ```
 

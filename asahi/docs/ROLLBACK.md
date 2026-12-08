@@ -53,6 +53,12 @@ sudo reboot                                    # значения ядра ве�
 
 **Vulkan без lavapipe.** Убрать строку `VK_LOADER_DRIVERS_DISABLE` из `stow/session/.config/environment.d/50-desktop.conf` и перезайти.
 
+**Права `/opt/happ`** (вернуть владельца `srl`, как было до D26):
+```bash
+sudo chown -R srl:srl /opt/happ && sudo chmod 777 /opt/happ/bin/core/routing
+```
+Точные прежние права: `/var/backups/asahi-dotfiles/20261208-173840/opt/happ-perms.txt`.
+
 **Touch Bar.** Удалить файл, и останутся заводские настройки:
 ```bash
 sudo rm /etc/tiny-dfr/config.toml && sudo systemctl restart tiny-dfr

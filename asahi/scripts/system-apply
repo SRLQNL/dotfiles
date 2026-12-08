@@ -9,6 +9,8 @@
 #   keyring      pam_gnome_keyring in /etc/pam.d/login and /etc/pam.d/greetd (unlock keyring at login)
 #   sysctl       /etc/sysctl.d/99-hardening.conf (Void hardening) + 99-zram.conf (swap tuning for zram)
 #                + /etc/systemd/coredump.conf.d/50-no-storage.conf (no core files)
+#   happ-perms   /opt/happ -> root:root, no group/other write (happd runs as root); the empty data
+#                dir bin/core/routing stays owned by the user. Old owners/modes are saved first.
 #   backgrounds  /usr/share/backgrounds/nocturne/*.png (readable by the greeter user)
 #   greeter      install greetd/ReGreet files into /etc/greetd (does NOT enable greetd)
 #   greetd-enable   enable greetd for the NEXT boot (never started from inside a running session)
@@ -163,6 +165,24 @@ step_sysctl() {
         "(kptr_restrict unpriv_bpf swappiness page-cluster)"
 }
 
+step_happ_perms() {
+    local d=/opt/happ owner
+    [[ -d $d && ! -L $d ]] || fail "$d missing"
+    owner=$(stat -c %U "$d/bin/happd")
+    mkdir -p "$BK/opt" || fail "cannot create $BK/opt"
+    # restore with: while read -r ug m p; do chown -h "$ug" "$p"; [ -L "$p" ] || chmod "$m" "$p"; done < <file>
+    find "$d" -printf '%u:%g %m %p\n' > "$BK/opt/happ-perms.txt" || fail "cannot save current permissions"
+    say "saved owners/modes of $d -> $BK/opt/happ-perms.txt"
+    chown -R -h root:root "$d"
+    chmod -R go-w "$d"                     # symlinks are skipped by chmod -R
+    if [[ -d $d/bin/core/routing && $owner != root ]]; then
+        chown "$owner:$owner" "$d/bin/core/routing" && chmod 755 "$d/bin/core/routing"
+    fi
+    [[ -z $(find "$d" -path "$d/bin/core/routing" -prune -o ! -type l \( ! -user root -o -perm /022 \) -print -quit) ]] \
+        || fail "$d: something is still writable by non-root"
+    say "$d: root-owned, no group/other write (happd keeps running; restart not needed)"
+}
+
 step_backgrounds() {
     local src="${SUDO_USER:+$(getent passwd "$SUDO_USER" | cut -d: -f6)}/wallpapers"
     [[ -f "$src/nocturne.png" && -f "$src/nocturne-blur.png" ]] \
@@ -214,6 +234,7 @@ for s in "$@"; do
         bluetooth) step_bluetooth ;;
         keyring) step_keyring ;;
         sysctl) step_sysctl ;;
+        happ-perms) step_happ_perms ;;
         backgrounds) step_backgrounds ;;
         greeter) step_greeter ;;
         greetd-enable) step_greetd_enable ;;

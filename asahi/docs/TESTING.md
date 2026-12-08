@@ -41,7 +41,7 @@
 ## Не проверено (нужен владелец за машиной)
 
 - Полный цикл «крышка → сон → пробуждение» с настоящим hyprlock: нужен ввод пароля.
-- Экран входа greetd/ReGreet: greetd ещё не включён (решение владельца).
+- Экран входа greetd/ReGreet: включён на 2026-12-08, первый запуск — при следующей загрузке. Конфиг greeter проверен `niri validate`, каталоги ReGreet есть, `greetd.service` конфликтует с `getty@tty1` (как и должно), tty2 свободен для текстового входа.
 - Диалог polkit для «Open as Root» (`admin://`).
 - Bluetooth-наушники, камера, микрофон в реальных приложениях.
 
@@ -52,7 +52,7 @@
 | Аудит | Найдено | Исправлено | Решение владельца / принято |
 |---|---|---|---|
 | QA | 1 HIGH, 8 MEDIUM, 4 LOW (+3 непроверенных) | все, кроме `chsh` (делается в конце) | — |
-| Безопасность | 2 HIGH, 4 MEDIUM, 5 LOW | отчёты исследования убраны из git до push; хуки заменены на `secret-scan`; root-Thunar → `admin://`; swayidle/hyprlock; `system-apply`; `.gitignore`; ROLLBACK | `/opt/happ` принадлежит `srl` (HIGH) — ждёт решения владельца; IP VPS в старой публичной истории `main` — решение владельца; `~/.local/bin` первым в PATH — как в Void |
+| Безопасность | 2 HIGH, 4 MEDIUM, 5 LOW | отчёты исследования убраны из git до push; хуки заменены на `secret-scan`; root-Thunar → `admin://`; swayidle/hyprlock; `system-apply`; `.gitignore`; ROLLBACK; `/opt/happ` → root (D26, с согласия владельца) | IP VPS в старой публичной истории `main` — решение владельца; `~/.local/bin` первым в PATH — как в Void |
 | Железо | 0 HIGH, 3 MEDIUM, 6 LOW | lavapipe, подсветка клавиатуры при простое, опрос яркости, миниатюры, настройки zram (в `system-apply sysctl`), учёт в `measure.sh` | сдвиг пикселей Touch Bar (~0.5 % ядра) — требование задачи; интерполяция mpv — настройка владельца |
 
 Подробности решений — `DECISIONS.md` D21–D25.
