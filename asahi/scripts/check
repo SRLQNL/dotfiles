@@ -117,6 +117,11 @@ if ((LIVE)); then
     lang=$(systemctl --user show-environment | sed -n 's/^LANG=//p')
     case "$lang" in *[Uu][Tt][Ff]-8*|*utf8*) ok "session locale $lang" ;;
         *) warn "session LANG=${lang:-unset} is not UTF-8 (/etc/locale.conf: $(cat /etc/locale.conf 2>/dev/null); re-login fixes a session started before it existed)" ;; esac
+    login_shell=$(getent passwd "$USER" | cut -d: -f7)
+    [[ $login_shell == */zsh ]] && ok "login shell $login_shell" || warn "login shell is $login_shell, not zsh (chsh -s /usr/bin/zsh)"
+    [[ ${SHELL:-} == "$login_shell" ]] || warn "session SHELL=${SHELL:-unset} differs from the login shell (re-login applies it; foot starts \$SHELL)"
+    [[ -L $HOME/.local/state/niri/current-wallpaper && -e $HOME/.local/state/niri/current-wallpaper ]] \
+        && ok "lock screen wallpaper link" || warn "~/.local/state/niri/current-wallpaper missing (load_wallpaper.sh creates it)"
     for u in waybar swaync nm-applet polkit-gnome cliphist wl-clip-persist awww float-center swayidle; do
         systemctl --user -q is-enabled "$u.service" 2>/dev/null || { bad "$u.service not enabled"; continue; }
         systemctl --user -q is-active "$u.service" && ok "$u.service active" || warn "$u.service enabled but not running (re-login starts it)"
