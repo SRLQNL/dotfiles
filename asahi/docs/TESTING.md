@@ -15,6 +15,7 @@
 - `scripts/check --live`: **93 проверки пройдены, 0 ошибок**. Предупреждения: не установлен shellcheck (необязателен); `SHELL` текущей сессии ещё bash — zsh включён `chsh` и заработает после перелогина.
 - `test-toggle-large.sh`: 8/8.
 - `system-apply` повторно на применённой системе: все файлы «unchanged», бэкапов не создано.
+- `system-apply sysctl` (применён 2026-12-08): после него `happd`, NetworkManager, Bluetooth, speakersafetyd активны, GitHub отвечает 200, `gh` авторизован, Firefox работает, сообщений о martian-пакетах в журнале ядра нет.
 
 ## Что проверено вживую
 
