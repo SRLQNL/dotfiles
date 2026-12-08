@@ -1,0 +1,186 @@
+// Waybar — Nocturne floating slab, one bar on the built-in panel.
+// Generated from asahi/theme/templates/waybar/.config/waybar/config.jsonc.tmpl by
+// scripts/render-theme (the calendar colours are theme tokens). Edit the template.
+//
+// Geometry: niri struts 8 + gaps 12 put windows 20 px from the screen edge, so the bar uses
+// side margins of 20 and lines up with them. Height 32 + top margin 8 = 40 px exclusive zone.
+// Corner radius lives in style.css and must equal niri's layer-rule geometry-corner-radius.
+{
+    "output": "eDP-1",
+    "layer": "top",
+    "position": "top",
+    "height": 32,
+    "margin-top": 8,
+    "margin-left": 20,
+    "margin-right": 20,
+    "spacing": 4,
+    "reload_style_on_change": true,
+
+    "modules-left": ["niri/workspaces", "clock", "mpris"],
+    "modules-center": ["niri/window"],
+    "modules-right": [
+        "tray",
+        "niri/language",
+        "bluetooth",
+        "pulseaudio",
+        "backlight",
+        "battery",
+        "custom/notification",
+        "custom/power"
+    ],
+
+    // Numbered pills: active = lavender, occupied = text2, empty = muted (style.css).
+    "niri/workspaces": {
+        "format": "{index}",
+        "all-outputs": false
+    },
+
+    // HH:MM only, so the bar redraws once a minute. Click: full date. Right click: month/year.
+    // Scroll: move the calendar. Middle click: back to the current month.
+    "clock": {
+        "interval": 60,
+        "format": "{:%H:%M}",
+        "format-alt": "{:%A, %d %B  %H:%M}",
+        "tooltip-format": "<span font_family='Geist Mono'>{calendar}</span>",
+        "smooth-scrolling-threshold": 1,
+        "calendar": {
+            "mode": "month",
+            "mode-mon-col": 3,
+            "on-scroll": 1,
+            "format": {
+                "months": "<span color='#ECEAF6'><b>{}</b></span>",
+                "days": "<span color='#B6B2CC'>{}</span>",
+                "weekdays": "<span color='#908CAA'><b>{}</b></span>",
+                "today": "<span color='#B9A2FF'><b><u>{}</u></b></span>"
+            }
+        },
+        "actions": {
+            "on-click-right": "mode",
+            "on-click-middle": "shift_reset",
+            "on-scroll-up": "shift_up",
+            "on-scroll-down": "shift_down"
+        }
+    },
+
+    // Built-in MPRIS (replaces cider.sh). Defaults: click = play/pause, right click = next.
+    // Firefox is ignored so browser video (YouTube etc.) does not take over the bar.
+    "mpris": {
+        "format": "{status_icon}  {dynamic}",
+        "format-stopped": "",
+        "status-icons": {
+            "playing": "󰎆",
+            "paused": "󰏤",
+            "stopped": "󰓛"
+        },
+        "dynamic-order": ["artist", "title"],
+        "dynamic-importance-order": ["title", "artist"],
+        "dynamic-len": 36,
+        "title-len": 28,
+        "ellipsis": "…",
+        "max-length": 40,
+        "ignored-players": ["firefox"]
+    },
+
+    "niri/window": {
+        "format": "{app_id} | {title}",
+        "max-length": 40,
+        "tooltip": false,
+        "rewrite": {
+            "(.*) — Mozilla Firefox": "$1",
+            "(.*) - Mozilla Firefox": "$1"
+        }
+    },
+
+    // nm-applet.service starts right after waybar, before any other tray app, so with
+    // reverse-direction it sits rightmost next to the language chip.
+    "tray": {
+        "icon-size": 16,
+        "spacing": 8,
+        "show-passive-items": true,
+        "reverse-direction": true
+    },
+
+    // Layout switching is the globe/Fn key in niri; this is a read-only indicator.
+    "niri/language": {
+        "format-en": "EN",
+        "format-ru": "RU"
+    },
+
+    "bluetooth": {
+        "format": "󰂯",
+        "format-off": "󰂲",
+        "format-disabled": "󰂲",
+        "format-connected": "󰂱 {device_alias}",
+        "tooltip-format": "{controller_alias}\n{num_connections} connected",
+        "tooltip-format-connected": "{device_enumerate}",
+        "tooltip-format-enumerate-connected": "{device_alias}",
+        "on-click": "blueman-manager"
+    },
+
+    // Built-in scroll is replaced by wpctl: ±5 %, capped at 100 %.
+    "pulseaudio": {
+        "format": "{icon} {volume}%",
+        "format-muted": "󰝟",
+        "format-icons": ["󰕿", "󰖀", "󰕾"],
+        "tooltip-format": "{volume}% — {desc}",
+        "on-click": "pavucontrol",
+        "disable-scroll": true,
+        "smooth-scrolling-threshold": 1,
+        "on-scroll-up": "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+",
+        "on-scroll-down": "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%-"
+    },
+
+    // apple-panel-bl is the screen. Never the other backlight (228600000.dsi.0 = Touch Bar OLED).
+    "backlight": {
+        "device": "apple-panel-bl",
+        "format": "{icon} {percent}%",
+        "format-icons": ["󰃞", "󰃟", "󰃠"],
+        "tooltip": false,
+        "smooth-scrolling-threshold": 1,
+        "on-scroll-up": "brightnessctl -q -d apple-panel-bl -n 1 set 5%+",
+        "on-scroll-down": "brightnessctl -q -d apple-panel-bl -n 1 set 5%-"
+    },
+
+    "battery": {
+        "bat": "macsmc-battery",
+        "adapter": "macsmc-ac",
+        "interval": 30,
+        "states": {
+            "warning": 20,
+            "critical": 10
+        },
+        "format": "{icon} {capacity}%",
+        "format-charging": "󰂄 {capacity}%",
+        "format-plugged": "󰚥 {capacity}%",
+        "format-icons": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
+        "tooltip-format": "{timeTo}\n{power:.1f} W · health {health}%"
+    },
+
+    // swaync bell: click toggles the panel, right click toggles Do Not Disturb.
+    "custom/notification": {
+        "tooltip": false,
+        "format": "{icon}",
+        "format-icons": {
+            "notification": "󱅫",
+            "none": "󰂜",
+            "dnd-notification": "󰂠",
+            "dnd-none": "󰪓",
+            "inhibited-notification": "󰂛",
+            "inhibited-none": "󰪑",
+            "dnd-inhibited-notification": "󰂛",
+            "dnd-inhibited-none": "󰪑"
+        },
+        "return-type": "json",
+        "exec-if": "command -v swaync-client",
+        "exec": "swaync-client -swb",
+        "on-click": "swaync-client -t -sw",
+        "on-click-right": "swaync-client -d -sw",
+        "escape": true
+    },
+
+    "custom/power": {
+        "format": "󰐥",
+        "tooltip": false,
+        "on-click": "~/.config/niri/scripts/power-menu.sh"
+    }
+}

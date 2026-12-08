@@ -1,0 +1,160 @@
+// Keybindings — ported from the Void dotfiles (desktop/.config/niri/config.kdl).
+// Grammar (unchanged): Mod+<dir> focus · Mod+Ctrl+<dir> move · Mod+Shift+<dir> monitor ·
+// Mod+Shift+Ctrl+<dir> move to monitor. Mod+L is the lock (Windows habit), so there is
+// no vim-style focus-right on L. Every spawn target must exist: niri 26.04 leaks a
+// stuck process each time a bind spawns a missing binary.
+// Full table with rationale: asahi/docs/KEYBINDINGS.md. MacBook keys live in hardware.kdl.
+
+binds {
+    Mod+Shift+Slash { show-hotkey-overlay; }
+
+    // ---- Apps & menus (personal) ----
+    Mod+Return repeat=false hotkey-overlay-title="Terminal: foot" { spawn "foot"; }
+    Mod+E      repeat=false hotkey-overlay-title="Files: Thunar" { spawn "thunar"; }
+    Mod+D      repeat=false allow-inhibiting=false hotkey-overlay-title="Launcher" { spawn-sh "~/.config/niri/scripts/fuzzel-menu.sh launcher"; }
+    Mod+V      repeat=false allow-inhibiting=false hotkey-overlay-title="Clipboard history" { spawn-sh "~/.config/niri/scripts/fuzzel-menu.sh clipboard"; }
+    Mod+L      repeat=false allow-when-locked=false hotkey-overlay-title="Lock screen" { spawn-sh "~/.config/niri/scripts/lock.sh"; }
+    Mod+Shift+W repeat=false hotkey-overlay-title="Wallpaper picker" { spawn-sh "~/.config/niri/scripts/set_wallpaper.sh"; }
+    Mod+Shift+N repeat=false hotkey-overlay-title="Network / VPN menu" { spawn-sh "~/.config/niri/scripts/net-control.sh"; }
+
+    // ---- Audio / media (Touch Bar media layer) ----
+    // +5% up (capped at 100%) / -10% down, exactly as in the dotfiles.
+    XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%-"; }
+    XF86AudioMute        allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
+    XF86AudioMicMute     allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
+    XF86AudioPlay        allow-when-locked=true { spawn-sh "playerctl play-pause"; }
+    XF86AudioStop        allow-when-locked=true { spawn-sh "playerctl stop"; }
+    XF86AudioPrev        allow-when-locked=true { spawn-sh "playerctl previous"; }
+    XF86AudioNext        allow-when-locked=true { spawn-sh "playerctl next"; }
+
+    // ---- Overview & windows ----
+    Mod+O repeat=false { toggle-overview; }
+    Mod+Shift+Q repeat=false { close-window; }
+
+    Mod+Left  { focus-column-left; }
+    Mod+Down  { focus-window-down; }
+    Mod+Up    { focus-window-up; }
+    Mod+Right { focus-column-right; }
+    Mod+H     { focus-column-left; }
+    Mod+J     { focus-window-down; }
+    Mod+K     { focus-window-up; }
+
+    Mod+Ctrl+Left  { move-column-left; }
+    Mod+Ctrl+Down  { move-window-down; }
+    Mod+Ctrl+Up    { move-window-up; }
+    Mod+Ctrl+Right { move-column-right; }
+    Mod+Ctrl+H     { move-column-left; }
+    Mod+Ctrl+J     { move-window-down; }
+    Mod+Ctrl+K     { move-window-up; }
+    Mod+Ctrl+L     { move-column-right; }
+
+    // Home/End = Fn+Left/Right on the MacBook keyboard.
+    Mod+Home      { focus-column-first; }
+    Mod+End       { focus-column-last; }
+    Mod+Ctrl+Home { move-column-to-first; }
+    Mod+Ctrl+End  { move-column-to-last; }
+
+    // Monitor binds: harmless with one panel, ready for an external screen.
+    Mod+Shift+Left  { focus-monitor-left; }
+    Mod+Shift+Down  { focus-monitor-down; }
+    Mod+Shift+Up    { focus-monitor-up; }
+    Mod+Shift+Right { focus-monitor-right; }
+    Mod+Shift+H     { focus-monitor-left; }
+    Mod+Shift+J     { focus-monitor-down; }
+    Mod+Shift+K     { focus-monitor-up; }
+    Mod+Shift+L     { focus-monitor-right; }
+
+    Mod+Shift+Ctrl+Left  { move-column-to-monitor-left; }
+    Mod+Shift+Ctrl+Down  { move-column-to-monitor-down; }
+    Mod+Shift+Ctrl+Up    { move-column-to-monitor-up; }
+    Mod+Shift+Ctrl+Right { move-column-to-monitor-right; }
+    Mod+Shift+Ctrl+H     { move-column-to-monitor-left; }
+    Mod+Shift+Ctrl+J     { move-column-to-monitor-down; }
+    Mod+Shift+Ctrl+K     { move-column-to-monitor-up; }
+    Mod+Shift+Ctrl+L     { move-column-to-monitor-right; }
+
+    // ---- Workspaces (5 numbered, dynamic beyond) ----
+    // Page_Up/Down = Fn+Up/Down on the MacBook; U/I are the comfortable variants.
+    Mod+Page_Down      { focus-workspace-down; }
+    Mod+Page_Up        { focus-workspace-up; }
+    Mod+U              { focus-workspace-down; }
+    Mod+I              { focus-workspace-up; }
+    Mod+Ctrl+Page_Down { move-column-to-workspace-down; }
+    Mod+Ctrl+Page_Up   { move-column-to-workspace-up; }
+    Mod+Ctrl+U         { move-column-to-workspace-down; }
+    Mod+Ctrl+I         { move-column-to-workspace-up; }
+
+    Mod+Shift+Page_Down { move-workspace-down; }
+    Mod+Shift+Page_Up   { move-workspace-up; }
+    Mod+Shift+U         { move-workspace-down; }
+    Mod+Shift+I         { move-workspace-up; }
+
+    // Mouse wheel binds (external mouse); the trackpad uses niri's 3/4-finger gestures.
+    Mod+WheelScrollDown      cooldown-ms=150 { focus-workspace-down; }
+    Mod+WheelScrollUp        cooldown-ms=150 { focus-workspace-up; }
+    Mod+Ctrl+WheelScrollDown cooldown-ms=150 { move-column-to-workspace-down; }
+    Mod+Ctrl+WheelScrollUp   cooldown-ms=150 { move-column-to-workspace-up; }
+
+    Mod+WheelScrollRight      { focus-column-right; }
+    Mod+WheelScrollLeft       { focus-column-left; }
+    Mod+Ctrl+WheelScrollRight { move-column-right; }
+    Mod+Ctrl+WheelScrollLeft  { move-column-left; }
+
+    Mod+Shift+WheelScrollDown      { focus-column-right; }
+    Mod+Shift+WheelScrollUp        { focus-column-left; }
+    Mod+Ctrl+Shift+WheelScrollDown { move-column-right; }
+    Mod+Ctrl+Shift+WheelScrollUp   { move-column-left; }
+
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+5 { focus-workspace 5; }
+    Mod+Ctrl+1 { move-column-to-workspace 1; }
+    Mod+Ctrl+2 { move-column-to-workspace 2; }
+    Mod+Ctrl+3 { move-column-to-workspace 3; }
+    Mod+Ctrl+4 { move-column-to-workspace 4; }
+    Mod+Ctrl+5 { move-column-to-workspace 5; }
+
+    // ---- Columns & sizing ----
+    Mod+BracketLeft  { consume-or-expel-window-left; }
+    Mod+BracketRight { consume-or-expel-window-right; }
+    Mod+Comma  { consume-window-into-column; }
+    Mod+Period { expel-window-from-column; }
+
+    Mod+R       { switch-preset-column-width; }
+    Mod+Shift+R { switch-preset-window-height; }
+    Mod+Ctrl+R  { reset-window-height; }
+
+    // The owner's sizing model: maximized tile <-> centred 75% float; leaving fullscreen
+    // always lands in a maximized tile (scripts/toggle-large.sh).
+    Mod+F       repeat=false hotkey-overlay-title="Maximize / float 75%" { spawn-sh "~/.config/niri/scripts/toggle-large.sh"; }
+    Mod+Shift+F repeat=false { fullscreen-window; }
+    Mod+Ctrl+F  { expand-column-to-available-width; }
+
+    Mod+C      { center-column; }
+    Mod+Ctrl+C { center-visible-columns; }
+
+    Mod+Minus       { set-column-width "-10%"; }
+    Mod+Equal       { set-column-width "+10%"; }
+    Mod+Shift+Minus { set-window-height "-10%"; }
+    Mod+Shift+Equal { set-window-height "+10%"; }
+
+    Mod+W     { toggle-column-tabbed-display; }
+    Mod+Space { switch-focus-between-floating-and-tiling; }
+
+    // ---- Screenshots (no Print key on the MacBook; Print kept for external keyboards) ----
+    Mod+S       hotkey-overlay-title="Screenshot: area" { screenshot; }
+    Mod+Shift+S hotkey-overlay-title="Screenshot: screen" { screenshot-screen; }
+    Mod+Ctrl+S  hotkey-overlay-title="Screenshot: window" { screenshot-window; }
+    Print      { screenshot; }
+    Ctrl+Print { screenshot-screen; }
+    Alt+Print  { screenshot-window; }
+
+    // ---- Session ----
+    Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
+    Mod+Shift+E { quit; }
+    Ctrl+Alt+Delete { quit; }
+    Mod+Shift+P { power-off-monitors; }
+}

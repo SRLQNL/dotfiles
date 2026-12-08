@@ -1,0 +1,70 @@
+# starship prompt. GENERATED from asahi/theme/templates/shell/.config/starship.toml.tmpl
+# by asahi/scripts/render-theme; edit the template or theme/nocturne.toml, not this file.
+# Layout = the owner's old prompt: two lines, dir/git/langs/duration, then ❯.
+
+format = """
+$directory$git_branch$git_status$nodejs$rust$golang$docker_context\
+$cmd_duration$line_break$character"""
+
+add_newline = true
+
+[character]
+success_symbol = "[❯](bold {{accent}})"
+error_symbol = "[❯](bold {{error}})"
+vimcmd_symbol = "[❮](bold {{success}})"
+
+[directory]
+style = "bold {{success}}"
+truncation_length = 3
+truncate_to_repo = true
+read_only = " "
+
+[git_branch]
+symbol = " "
+style = "bold {{accent}}"
+format = "[$symbol$branch]($style) "
+
+[git_status]
+style = "bold {{error}}"
+format = '([\[$all_status$ahead_behind\]]($style) )'
+conflicted = "="
+ahead = "⇡${count}"
+behind = "⇣${count}"
+diverged = "⇡${ahead_count}⇣${behind_count}"
+untracked = "?"
+modified = "!"
+staged = "+"
+deleted = "✘"
+
+[cmd_duration]
+min_time = 2000
+style = "bold {{warn}}"
+format = "took [$duration]($style) "
+
+[python]
+disabled = true
+symbol = " "
+style = "bold {{success}}"
+format = '[$symbol($version)]($style) '
+
+[nodejs]
+symbol = " "
+style = "bold {{success}}"
+
+[rust]
+symbol = " "
+style = "bold {{error}}"
+
+[golang]
+symbol = " "
+style = "bold {{success}}"
+
+[docker_context]
+symbol = " "
+style = "bold blue"
+
+[memory_usage]
+disabled = true
+
+[package]
+disabled = true

@@ -1,0 +1,193 @@
+/* Waybar — Nocturne floating glass slab (GTK3 CSS).
+ * Generated from asahi/theme/templates/waybar/.config/waybar/style.css.tmpl by
+ * scripts/render-theme. Edit the template or theme/nocturne.toml, not this file.
+ *
+ * niri blurs the bar (xray) through a layer-rule with geometry-corner-radius {{radius_bar}};
+ * the outer radius below must stay equal to it. Colour carries state only:
+ * lavender = active, rose = attention, mint = ok/charging, amber/coral = low/critical.
+ */
+
+@define-color surface       {{surface}};
+@define-color overlay       {{overlay}};
+@define-color border_strong {{border_strong}};
+@define-color text          {{text}};
+@define-color text2         {{text2}};
+@define-color muted         {{muted}};
+@define-color accent        {{accent}};
+@define-color accent_fg     {{accent_fg}};
+@define-color accent_alt    {{accent_alt}};
+@define-color success       {{success}};
+@define-color warn          {{warn}};
+@define-color error         {{error}};
+@define-color selection     {{selection}};
+@define-color hairline      alpha(@text, 0.06);
+@define-color hairline_pop  alpha(@text, 0.10);
+
+* {
+    font-family: "{{ui}}", "{{symbols}}", sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    font-feature-settings: "tnum";
+    min-height: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    text-shadow: none;
+    transition: none;
+}
+
+/* ── The slab ─────────────────────────────────────────────────────────── */
+window#waybar {
+    background-color: alpha(@surface, 0.88);
+    color: @text;
+    border: 1px solid @hairline;
+    border-radius: {{radius_bar}}px;
+}
+
+.modules-left  { padding-left: 4px; }
+.modules-right { padding-right: 4px; }
+
+/* Every module: a 22 px tall hit area with a soft hover chip. */
+#workspaces,
+#clock,
+#mpris,
+#window,
+#tray,
+#bluetooth,
+#pulseaudio,
+#backlight,
+#battery,
+#custom-notification,
+#custom-power {
+    margin: 4px 0;
+    padding: 0 8px;
+    border-radius: {{radius_control}}px;
+    color: @text2;
+}
+
+#clock { color: @text; }
+
+#clock:hover,
+#mpris:hover,
+#bluetooth:hover,
+#pulseaudio:hover,
+#backlight:hover,
+#custom-notification:hover,
+#custom-power:hover {
+    background-color: alpha(@overlay, 0.9);
+}
+
+/* ── Workspaces: numbered pills ───────────────────────────────────────── */
+#workspaces { padding: 0; }
+
+#workspaces button {
+    min-width: 22px;
+    padding: 0 6px;
+    margin: 0 2px;
+    border-radius: 999px;
+    background: transparent;
+    color: @muted;
+}
+
+#workspaces button:not(.empty) { color: @text2; }
+
+#workspaces button:hover {
+    background: alpha(@overlay, 0.9);
+    color: @text;
+}
+
+#workspaces button.urgent { color: @accent_alt; }
+
+#workspaces button.active,
+#workspaces button.active:hover {
+    min-width: 32px;
+    background: @accent;
+    color: @accent_fg;
+    font-weight: 600;
+}
+
+/* ── Left / centre ────────────────────────────────────────────────────── */
+#mpris.paused { color: @muted; }
+
+#window { color: @text2; }
+
+/* ── Tray ─────────────────────────────────────────────────────────────── */
+#tray > .passive { -gtk-icon-effect: dim; }
+#tray > .needs-attention {
+    -gtk-icon-effect: highlight;
+    background-color: alpha(@accent_alt, 0.20);
+    border-radius: {{radius_control}}px;
+}
+
+/* ── Language chip (EN / RU) ──────────────────────────────────────────── */
+#language {
+    margin: 6px 4px;
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: @text2;
+    border: 1px solid @hairline_pop;
+    border-radius: 6px;
+}
+
+/* ── Status modules ───────────────────────────────────────────────────── */
+#bluetooth.off,
+#bluetooth.disabled { color: @muted; }
+
+#pulseaudio.muted { color: @muted; }
+
+#battery.charging,
+#battery.plugged { color: @success; }
+#battery.warning:not(.charging) { color: @warn; }
+#battery.critical:not(.charging) { color: @error; }
+
+/* Icon-only modules get the 15 px icon size from the Nocturne type scale. */
+#custom-notification,
+#custom-power { font-size: 15px; }
+
+#custom-notification.notification,
+#custom-notification.inhibited-notification { color: @accent_alt; }
+
+#custom-notification.dnd-none,
+#custom-notification.dnd-notification,
+#custom-notification.dnd-inhibited-none,
+#custom-notification.dnd-inhibited-notification { color: @muted; }
+
+/* Quiet power icon; coral only while the pointer is on it. */
+#custom-power:hover { color: @error; }
+
+/* ── Tooltips and tray menus ──────────────────────────────────────────── */
+tooltip {
+    background-color: @surface;
+    border: 1px solid @hairline_pop;
+    border-radius: {{radius_control}}px;
+}
+
+tooltip label {
+    color: @text;
+    padding: 2px 4px;
+}
+
+menu {
+    background-color: @surface;
+    color: @text;
+    border: 1px solid @hairline_pop;
+    padding: 4px 0;
+}
+
+menuitem {
+    padding: 6px 12px;
+}
+
+menuitem:hover {
+    background-color: @selection;
+    color: @text;
+}
+
+menuitem:disabled { color: @muted; }
+
+menu separator {
+    min-height: 1px;
+    margin: 4px 0;
+    background-color: @hairline_pop;
+}

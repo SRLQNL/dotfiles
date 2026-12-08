@@ -1,0 +1,97 @@
+# Theme: nocturne (btop >= 1.4)
+# GENERATED from asahi/theme/templates/cli/.config/btop/themes/nocturne.theme.tmpl
+# by asahi/scripts/render-theme; edit the template or theme/nocturne.toml, not this file.
+# Selected by `color_theme = "nocturne"` in ~/.config/btop/btop.conf.
+# An empty *_mid value makes btop blend *_start straight into *_end.
+
+# Main background (same as the foot terminal background)
+theme[main_bg]="#111018"
+
+# Main text color
+theme[main_fg]="#ECEAF6"
+
+# Title color for boxes
+theme[title]="#ECEAF6"
+
+# Highlight color for keyboard shortcuts
+theme[hi_fg]="#B9A2FF"
+
+# Background and foreground of the selected item in the processes box
+theme[selected_bg]="#3A3160"
+theme[selected_fg]="#ECEAF6"
+
+# Color of inactive/disabled text
+theme[inactive_fg]="#908CAA"
+
+# Color of text appearing on top of graphs, i.e. uptime and current network graph scaling
+theme[graph_text]="#B6B2CC"
+
+# Background color of the percentage meters
+theme[meter_bg]="#34324A"
+
+# Misc colors for processes box including mini cpu graphs, details memory graph and details status text
+theme[proc_misc]="#B9A2FF"
+
+# Box outline colors
+theme[cpu_box]="#4A4764"
+theme[mem_box]="#4A4764"
+theme[net_box]="#4A4764"
+theme[proc_box]="#4A4764"
+
+# Box divider line and small boxes line color
+theme[div_line]="#34324A"
+
+# Temperature graph colors: mint -> amber -> coral
+theme[temp_start]="#7FDDB5"
+theme[temp_mid]="#F1C27D"
+theme[temp_end]="#FF7A8A"
+
+# CPU graph colors: lavender -> rose
+theme[cpu_start]="#B9A2FF"
+theme[cpu_mid]=""
+theme[cpu_end]="#F59BC4"
+
+# Mem/Disk free meter
+theme[free_start]="#7FDDB5"
+theme[free_mid]=""
+theme[free_end]="#A3EDCB"
+
+# Mem/Disk cached meter
+theme[cached_start]="#8AB4FF"
+theme[cached_mid]=""
+theme[cached_end]="#ADC9FF"
+
+# Mem/Disk available meter
+theme[available_start]="#7DD3E0"
+theme[available_mid]=""
+theme[available_end]="#A6E4EE"
+
+# Mem/Disk used meter: lavender -> rose
+theme[used_start]="#B9A2FF"
+theme[used_mid]=""
+theme[used_end]="#F59BC4"
+
+# Download graph colors: lavender -> rose
+theme[download_start]="#B9A2FF"
+theme[download_mid]=""
+theme[download_end]="#F59BC4"
+
+# Upload graph colors: cyan -> mint
+theme[upload_start]="#7DD3E0"
+theme[upload_mid]=""
+theme[upload_end]="#7FDDB5"
+
+# Process box color gradient for threads, mem and cpu usage: lavender -> rose
+theme[process_start]="#B9A2FF"
+theme[process_mid]=""
+theme[process_end]="#F59BC4"
+
+# Process box banner colors (paused / following); dark text on light fills
+theme[proc_pause_bg]="#FF7A8A"
+theme[proc_follow_bg]="#B9A2FF"
+theme[proc_banner_bg]="#F59BC4"
+theme[proc_banner_fg]="#160F2A"
+
+# Process following attributes
+theme[followed_bg]="#B9A2FF"
+theme[followed_fg]="#160F2A"

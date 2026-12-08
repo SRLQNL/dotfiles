@@ -1,0 +1,52 @@
+# foot 1.28 — Nocturne. GENERATED from asahi/theme/templates/foot/.config/foot/foot.ini.tmpl
+# by asahi/scripts/render-theme; edit the template or theme/nocturne.toml instead.
+# Validate: foot --check-config -c ~/.config/foot/foot.ini
+
+[main]
+# Geist Mono 13 has the x-height of the old Noto Sans Mono 13 (0.530 vs 0.536 em).
+# Nerd icons come from the single-cell symbols font, not from a patched font.
+font={{mono}}:size={{mono_size}}, {{symbols_mono}}:size={{mono_size}}
+# Old pad was 10x8; 12x8 keeps it on the 4-px grid (21x14 device px at scale 1.75).
+pad=12x8
+
+[scrollback]
+lines=10000
+
+[colors-dark]
+# Frosted like the old terminal (alpha 0.85 + blur), a touch more opaque for text contrast.
+# blur=yes asks niri for blur through ext-background-effect-v1 (cheap xray blur).
+alpha=0.92
+alpha-mode=all
+blur=yes
+
+background={{bg1.hex}}
+foreground={{term_fg.hex}}
+# text-under-cursor colour, cursor colour
+cursor={{bg1.hex}} {{accent.hex}}
+selection-foreground={{text.hex}}
+selection-background={{selection.hex}}
+
+regular0={{ansi0.hex}}
+regular1={{ansi1.hex}}
+regular2={{ansi2.hex}}
+regular3={{ansi3.hex}}
+regular4={{ansi4.hex}}
+regular5={{ansi5.hex}}
+regular6={{ansi6.hex}}
+regular7={{ansi7.hex}}
+
+bright0={{ansi8.hex}}
+bright1={{ansi9.hex}}
+bright2={{ansi10.hex}}
+bright3={{ansi11.hex}}
+bright4={{ansi12.hex}}
+bright5={{ansi13.hex}}
+bright6={{ansi14.hex}}
+bright7={{ansi15.hex}}
+
+# URL hints and search box on palette (defaults would be regular0/regular3 etc.).
+jump-labels={{accent_fg.hex}} {{accent.hex}}
+urls={{accent.hex}}
+scrollback-indicator={{accent_fg.hex}} {{accent.hex}}
+search-box-no-match={{bg0.hex}} {{error.hex}}
+search-box-match={{text.hex}} {{selection.hex}}

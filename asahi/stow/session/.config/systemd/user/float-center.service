@@ -1,0 +1,13 @@
+[Unit]
+Description=Centre new floating windows (niri event-stream helper)
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I %h/.config/niri/scripts/float-center-daemon.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

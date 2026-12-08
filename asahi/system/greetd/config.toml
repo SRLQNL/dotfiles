@@ -1,0 +1,10 @@
+# /etc/greetd/config.toml — greetd runs ReGreet inside a minimal niri (correct 1.75 scaling,
+# same cursor/fonts as the session). After login greetd starts the "Niri" session
+# (niri-session from /usr/share/wayland-sessions/niri.desktop) chosen in ReGreet.
+# Fallback: Ctrl+Alt+F2 gives a normal text login on tty2.
+[terminal]
+vt = 1
+
+[default_session]
+command = "niri -c /etc/greetd/niri-greeter.kdl"
+user = "greeter"

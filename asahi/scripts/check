@@ -1,0 +1,140 @@
+#!/bin/bash
+# QA for the asahi-niri dotfiles. Read-only: never changes $HOME or the system.
+#
+#   scripts/check           static checks of the repo (syntax, validators, secrets)
+#   scripts/check --live    + the running session (links, units, niri, hardware safety)
+#
+# Exit code = number of failed checks (0 = all good). Warnings don't fail.
+set -uo pipefail
+
+ASAHI="$(cd "$(dirname "$0")/.." && pwd)"
+STOW="$ASAHI/stow"
+LIVE=0; [[ "${1:-}" == "--live" ]] && LIVE=1
+FAILS=0; WARNS=0
+SCRATCH="$(mktemp -d)"; trap 'rm -rf "$SCRATCH"' EXIT
+
+ok()   { printf '  \033[32mok\033[0m   %s\n' "$*"; }
+bad()  { printf '  \033[31mFAIL\033[0m %s\n' "$*"; FAILS=$((FAILS + 1)); }
+warn() { printf '  \033[33mwarn\033[0m %s\n' "$*"; WARNS=$((WARNS + 1)); }
+sec()  { printf '\033[1;35m%s\033[0m\n' "$*"; }
+try()  { local d=$1; shift; local out; if out=$("$@" 2>&1); then ok "$d"; else bad "$d"; printf '%s\n' "$out" | tail -5 | sed 's/^/         /'; fi; }
+
+sec "theme"
+try "render-theme: generated files up to date" python3 -I "$ASAHI/scripts/render-theme" --check
+
+sec "niri"
+if [[ -f "$STOW/niri/.config/niri/config.kdl" ]]; then
+    try "niri validate (session config)" niri validate -c "$STOW/niri/.config/niri/config.kdl"
+fi
+if [[ -f "$ASAHI/system/greetd/niri-greeter.kdl" ]]; then
+    try "niri validate (greeter config)" niri validate -c "$ASAHI/system/greetd/niri-greeter.kdl"
+fi
+# every binary a bind spawns directly must exist (niri 26.04 leaks a process per missing binary)
+missing=$(grep -hoE '\bspawn "[^"]+"' "$STOW"/niri/.config/niri/*.kdl 2>/dev/null | sed -E 's/spawn "([^"]+)"/\1/' | sort -u \
+          | while read -r b; do command -v "$b" >/dev/null || echo "$b"; done)
+[[ -z "$missing" ]] && ok "every spawned binary exists" || bad "binds spawn missing binaries: $missing"
+# spawn-sh scripts referenced by binds must exist in the repo and be executable
+for s in $(grep -hoE '~/\.config/niri/scripts/[A-Za-z0-9_.-]+' "$STOW"/niri/.config/niri/*.kdl | sort -u); do
+    rel="${s#\~/}"; f=$(ls "$STOW"/*/"$rel" 2>/dev/null | head -1)
+    [[ -n "$f" && -x "$f" ]] && ok "bind script $rel" || bad "bind script $rel missing or not executable"
+done
+grep -qE '^\s*XF86Fn repeat=false( allow-when-locked=true)? \{ switch-layout "next"; \}' "$STOW/niri/.config/niri/hardware.kdl" \
+    && ok "XF86Fn layout switch preserved" || bad "XF86Fn layout bind changed"
+if grep -rhE 'brightnessctl' "$STOW"/niri/.config/niri/*.kdl | grep -v -- 'kbd_backlight' | grep -qv -- '-d" "apple-panel-bl"'; then
+    bad "a brightnessctl call is not pinned to apple-panel-bl (could drive the Touch Bar OLED)"
+else ok "screen brightness pinned to apple-panel-bl"; fi
+
+sec "shell scripts"
+while IFS= read -r -d '' f; do
+    head -1 "$f" | grep -qE '^#!.*(ba)?sh' || continue
+    try "bash -n ${f#$ASAHI/}" bash -n "$f"
+    [[ -x "$f" ]] || bad "${f#$ASAHI/} not executable"
+done < <(find "$ASAHI/scripts" "$STOW" -type f ! -name '*.tmpl' -print0)
+if command -v shellcheck >/dev/null; then :; else warn "shellcheck not installed (pacman -S shellcheck for deeper checks)"; fi
+for f in "$STOW"/shell/.zshrc "$STOW"/shell/.zprofile; do [[ -f "$f" ]] && try "zsh -n ${f#$ASAHI/}" zsh -n "$f"; done
+while IFS= read -r -d '' f; do
+    try "python compile ${f#$ASAHI/}" python3 -I -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' "$f"
+done < <(find "$ASAHI/scripts" "$STOW" -type f \( -name '*.py' -o -name 'render-theme' -o -name 'gen-wallpaper' -o -name 'gsettings-apply' -o -name 'make-icon-theme' -o -name 'make-fastfetch-logo' \) -print0)
+
+sec "app configs"
+jsonc() { python3 -I -c '
+import json, re, sys
+t = open(sys.argv[1]).read()
+t = re.sub(r"(?m)^\s*//.*$", "", t)                # full-line comments
+t = re.sub(r",(\s*[}\]])", r"\1", t)               # trailing commas
+json.loads(t)' "$1"; }
+for f in "$STOW"/waybar/.config/waybar/config.jsonc "$STOW"/swaync/.config/swaync/config.json "$STOW"/cli/.config/fastfetch/config.jsonc; do
+    [[ -f "$f" ]] && try "json ${f#$STOW/}" jsonc "$f"
+done
+[[ -f "$STOW/fuzzel/.config/fuzzel/fuzzel.ini" ]] && try "fuzzel --check-config" fuzzel --check-config --config "$STOW/fuzzel/.config/fuzzel/fuzzel.ini"
+[[ -f "$STOW/foot/.config/foot/foot.ini" ]] && try "foot --check-config" foot --check-config --config "$STOW/foot/.config/foot/foot.ini"
+for f in "$STOW"/*/.local/share/applications/*.desktop "$STOW"/session/.config/autostart/*.desktop; do
+    [[ -f "$f" ]] && try "desktop-file-validate ${f#$STOW/}" desktop-file-validate --no-hints "$f"
+done
+for f in "$ASAHI"/system/greetd/*.toml "$ASAHI"/system/tiny-dfr/config.toml "$STOW"/shell/.config/starship.toml; do
+    [[ -f "$f" ]] && try "toml ${f#$ASAHI/}" python3 -I -c 'import sys,tomllib; tomllib.load(open(sys.argv[1],"rb"))' "$f"
+done
+[[ -f "$ASAHI/system/tiny-dfr/config.toml" ]] && try "tiny-dfr keys/types match /usr/share/tiny-dfr" python3 -I -c '
+import sys, tomllib
+b = tomllib.load(open("/usr/share/tiny-dfr/config.toml","rb")); n = tomllib.load(open(sys.argv[1],"rb"))
+bad = [k for k,v in n.items() if k not in b or type(v) is not type(b[k])]
+sys.exit(f"bad keys: {bad}" if bad else 0)' "$ASAHI/system/tiny-dfr/config.toml"
+[[ -f "$STOW/look/.config/fontconfig/fonts.conf" ]] && try "fontconfig XML well-formed" python3 -I -c 'import sys,xml.dom.minidom as m; m.parse(sys.argv[1])' "$STOW/look/.config/fontconfig/fonts.conf"
+for f in "$STOW"/session/.config/systemd/user/*.service; do
+    out=$(systemd-analyze --user verify "$f" 2>&1 | grep -vE 'is not executable: No such file|Failed to prepare filename' || true)
+    [[ -z "$out" ]] && ok "unit ${f##*/}" || { bad "unit ${f##*/}"; echo "$out" | sed 's/^/         /'; }
+done
+
+sec "secrets (tracked + untracked files under asahi/)"
+pat='(vless|vmess|trojan|ss|hysteria2?|tuic|happ)://|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_|sk-ant-|BEGIN [A-Z ]*PRIVATE KEY|PrivateKey *=|PresharedKey *=|psk=.'
+# lines that merely define a scan pattern (pat=...) are documentation, not secrets
+hits=$(grep -rInE "$pat" "$ASAHI" --exclude-dir=.git --exclude=check --exclude=pre-commit 2>/dev/null | grep -vE "^[^:]+:[0-9]+:\s*pat=" | cut -d: -f1 | sort -u || true)
+[[ -z "$hits" ]] && ok "no credential patterns" || bad "credential-like content in: $hits"
+ips=$(grep -rIhoE '\b([0-9]{1,3}\.){3}[0-9]{1,3}\b' "$ASAHI" --exclude-dir=.git --exclude-dir=research 2>/dev/null \
+      | grep -vE '^(127\.|0\.|10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|255\.|1\.1\.1\.1$)' | sort -u || true)
+[[ -z "$ips" ]] && ok "no public IPv4 addresses" || warn "public-looking IPv4 addresses: $(echo $ips)"
+
+if ((LIVE)); then
+    sec "live: links"
+    for p in "$STOW"/*/; do
+        p=$(basename "$p")
+        out=$(stow -n -v --no-folding -d "$STOW" -t "$HOME" -S "$p" 2>&1 | grep -E '^(LINK|MKDIR)|conflict|cannot' || true)
+        if [[ -z "$out" ]]; then ok "package $p linked"; else warn "package $p not (fully) linked"; fi
+    done
+
+    sec "live: session"
+    if niri msg version >/dev/null 2>&1; then
+        ok "niri IPC: $(niri msg version 2>/dev/null | head -1)"
+        niri msg --json keyboard-layouts 2>/dev/null | grep -q '"Russian' && ok "keyboard layouts include Russian" || bad "us,ru layouts not active"
+        niri msg --json outputs 2>/dev/null | python3 -I -c 'import json,sys; o=json.load(sys.stdin)["eDP-1"]; s=o["logical"]["scale"]; sys.exit(0 if abs(s-1.75)<1e-3 else 1)' \
+            && ok "eDP-1 scale 1.75" || warn "eDP-1 scale is not 1.75"
+        z=$(ps -eo stat,comm | awk '$1 ~ /^Z/ && /Command Spawner|niri/' | wc -l)
+        ((z == 0)) && ok "no defunct niri spawner processes" || warn "$z defunct niri children (cleared by a niri restart / re-login)"
+    else
+        warn "niri IPC not reachable (not inside the niri session?)"
+    fi
+    lang=$(systemctl --user show-environment | sed -n 's/^LANG=//p')
+    case "$lang" in *[Uu][Tt][Ff]-8*|*utf8*) ok "session locale $lang" ;;
+        *) warn "session LANG=${lang:-unset} is not UTF-8 (/etc/locale.conf: $(cat /etc/locale.conf 2>/dev/null); re-login fixes a session started before it existed)" ;; esac
+    for u in waybar swaync nm-applet polkit-gnome cliphist wl-clip-persist awww float-center swayidle; do
+        systemctl --user -q is-enabled "$u.service" 2>/dev/null || { bad "$u.service not enabled"; continue; }
+        systemctl --user -q is-active "$u.service" && ok "$u.service active" || warn "$u.service enabled but not running (re-login starts it)"
+    done
+    failed=$(systemctl --user --failed --no-legend --plain | awk '{print $1}' | xargs)
+    [[ -z "$failed" ]] && ok "no failed user units" || bad "failed user units: $failed"
+    n=$(pgrep -cx -u "$UID" waybar || true); ((n <= 1)) && ok "single waybar instance" || bad "$n waybar instances"
+    pgrep -x mako >/dev/null && bad "mako running next to swaync" || ok "no competing notification daemon"
+
+    sec "live: hardware safety"
+    systemctl -q is-active speakersafetyd.service && ok "speakersafetyd active" || bad "speakersafetyd NOT active"
+    systemctl -q is-active tiny-dfr.service && ok "tiny-dfr active" || bad "tiny-dfr not active"
+    journalctl -b -u tiny-dfr --no-pager -q 2>/dev/null | grep -qi panic && warn "tiny-dfr panicked during this boot" || ok "tiny-dfr: no panics this boot"
+    swapon --show=NAME --noheadings | grep -q zram0 && ok "zram swap active" || warn "zram swap not active"
+    systemctl -q is-enabled systemd-networkd.service 2>/dev/null && warn "systemd-networkd enabled next to NetworkManager" || ok "NetworkManager is the only network manager"
+    systemctl -q is-active happd.service && ok "happd (VPN) active" || warn "happd not active"
+fi
+
+echo
+if ((FAILS)); then printf '\033[31m%d check(s) failed\033[0m, %d warning(s)\n' "$FAILS" "$WARNS"
+else printf '\033[32mall checks passed\033[0m, %d warning(s)\n' "$WARNS"; fi
+exit "$FAILS"

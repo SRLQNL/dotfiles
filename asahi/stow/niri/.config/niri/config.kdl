@@ -1,0 +1,66 @@
+// niri 26.04 — srl's desktop on MacBook Pro 13" M1 (Asahi ALARM)
+// Repo: ~/Projects/dotfiles, branch asahi-niri, package asahi/stow/niri.
+//
+// Modular layout (includes are positional; later files win, binds merge per key,
+// window/layer rules append):
+//   config.kdl     this file — general behaviour, layout logic, startup
+//   hardware.kdl   MacBook: keyboard (us/ru, globe key), trackpad, eDP-1, Touch Bar keys
+//   theme.kdl      GENERATED from asahi/theme/templates (colours, radii, motion, blur)
+//   binds.kdl      keybindings (ported from the Void dotfiles, see docs/KEYBINDINGS.md)
+//   rules.kdl      window and layer rules
+//   local.kdl      optional, untracked experiments (never committed)
+// Validate after every edit:  niri validate
+// Docs: asahi/docs/ARCHITECTURE.md, PREFERENCES.md, KEYBINDINGS.md
+
+include "hardware.kdl"
+
+// Session-wide variables live in ~/.config/environment.d/ (they reach systemd units,
+// D-Bus-activated apps and niri). Nothing niri-only is needed here.
+environment {
+}
+
+layout {
+    center-focused-column "never"
+
+    // Every new window opens full width; Mod+F pops it out to a centred 75% float.
+    default-column-width { proportion 1.0; }
+
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+    }
+
+    // 8 px around the working area (from the dotfiles).
+    struts {
+        left 8
+        right 8
+        top 8
+        bottom 8
+    }
+}
+
+// Hot corners off (dotfiles). The overview stays on Mod+O and the 4-finger swipe.
+gestures {
+    hot-corners {
+        off
+    }
+}
+
+hotkey-overlay {
+    skip-at-startup
+}
+
+prefer-no-csd
+
+screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
+
+// Long-running helpers are systemd user units (asahi/stow/session), started with
+// graphical-session.target: waybar, swaync, nm-applet, polkit-gnome, swayidle,
+// cliphist, wl-clip-persist, awww, float-center. Portals, keyring, Thunar and
+// xwayland-satellite are activated on demand. Nothing is spawned here on purpose.
+
+include "theme.kdl"
+include "binds.kdl"
+include "rules.kdl"
+include optional=true "local.kdl"

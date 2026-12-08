@@ -1,0 +1,62 @@
+// MacBook Pro 13" M1 2020 (J293) — keyboard, trackpad, panel, Touch Bar keys.
+// Replaces the desktop's dual-DP/VRR/NVIDIA output files from the Void dotfiles.
+
+input {
+    // Command (⌘) is Super = Mod.
+    mod-key "Super"
+
+    keyboard {
+        xkb {
+            layout "us,ru"
+            // No xkb toggle option: the globe/Fn key switches layouts (bind below).
+            // grp:alt_shift_toggle was removed on purpose — it also fired on Alt+Shift+Tab.
+        }
+    }
+
+    touchpad {
+        tap
+        dwt                       // ignore the trackpad while typing
+        natural-scroll
+        click-method "clickfinger" // 2-finger click = right, 3-finger = middle (macOS-like)
+    }
+
+    // Focus follows the keyboard, not the mouse (niri default, kept).
+}
+
+// Internal Retina panel. No EDID on Asahi, so match by connector.
+// Scale 1.75 = macOS "default" density (logical 1462x914). 2.0 is the crisp
+// integer alternative, 1.6 gives an exact 1600x1000 logical size.
+output "eDP-1" {
+    mode "2560x1600@60.000"
+    scale 1.75
+    position x=0 y=0
+}
+
+binds {
+    // Globe/Fn switches EN/RU — preserved exactly as configured by the owner.
+    // Side effect (niri fires on Fn press): Fn+arrows also flips the layout. tiny-dfr shows
+    // the media layer by default, so Fn is only held for F1–F12.
+    // niri ignores non-spawn binds while locked, so lock.sh switches to EN before locking.
+    XF86Fn repeat=false { switch-layout "next"; }
+
+    // Screen backlight. Two backlights exist: apple-panel-bl (screen) and 228600000.dsi.0
+    // (Touch Bar OLED, owned by tiny-dfr) — the device is always pinned. -n 1 keeps it >0.
+    XF86MonBrightnessUp   allow-when-locked=true { spawn "brightnessctl" "-q" "-d" "apple-panel-bl" "-n" "1" "set" "10%+"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "-q" "-d" "apple-panel-bl" "-n" "1" "set" "10%-"; }
+
+    // Keyboard backlight (Touch Bar IllumUp/IllumDown).
+    XF86KbdBrightnessUp   allow-when-locked=true { spawn "brightnessctl" "-q" "-d" "kbd_backlight" "set" "10%+"; }
+    XF86KbdBrightnessDown allow-when-locked=true { spawn "brightnessctl" "-q" "-d" "kbd_backlight" "set" "10%-"; }
+
+    // Touch Bar "Search" key opens the launcher (Spotlight-like).
+    XF86Search repeat=false allow-inhibiting=false { spawn-sh "~/.config/niri/scripts/fuzzel-menu.sh launcher"; }
+}
+
+debug {
+    // Lets tray apps (nm-applet, Telegram) raise their windows (from the dotfiles).
+    honor-xdg-activation-with-invalid-serial
+
+    // Kept in reserve (not needed on 26.04, GPU is auto-selected):
+    // render-drm-device "/dev/dri/renderD128"
+    // force-disable-connectors-on-resume   // only if the panel stays dark after s2idle
+}

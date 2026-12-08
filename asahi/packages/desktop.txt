@@ -1,0 +1,88 @@
+# Repo packages for the niri desktop (Arch Linux ARM + Asahi ALARM, aarch64).
+# Install:  grep -vE '^\s*(#|$)' packages/desktop.txt | sed 's/\s*#.*//' | sudo pacman -S --needed -
+# Base system (asahi-meta, linux-asahi, m1n1, uboot-asahi, asahi-desktop-meta with
+# speakersafetyd/asahi-audio/pipewire/wireplumber/pavucontrol) is assumed installed by the Asahi installer.
+
+# compositor & session
+niri                    # 26.04+: includes, blur, recent-windows
+xwayland-satellite      # X11 apps (niri starts it on demand)
+xorg-xwayland
+xdg-desktop-portal-gnome   # screencast/screenshot via niri's Mutter API
+xdg-desktop-portal-gtk     # file chooser (see ~/.config/xdg-desktop-portal/niri-portals.conf)
+polkit-gnome
+gnome-keyring
+greetd
+greetd-regreet
+zram-generator
+
+# shell chrome
+waybar
+swaync
+fuzzel
+awww                    # wallpaper daemon
+swayidle
+hyprlock
+cliphist
+wl-clipboard
+wl-clip-persist
+brightnessctl          # panel + keyboard backlight (via logind, no video group)
+playerctl
+libnotify
+network-manager-applet
+nm-connection-editor
+blueman
+gawk                    # clipboard thumbnails in fuzzel-menu.sh
+jq                      # niri IPC in scripts
+python                  # float-center-daemon, render-theme
+
+# apps
+foot
+thunar
+thunar-archive-plugin
+thunar-volman
+gvfs
+tumbler
+ffmpegthumbnailer
+file-roller
+gnome-text-editor
+loupe
+mpv
+firefox
+pavucontrol
+wf-recorder
+
+# terminal & cli
+zsh
+starship
+eza
+bat
+zoxide
+fastfetch
+btop
+fd
+ripgrep
+git
+github-cli
+openssh
+stow
+nano
+man-db
+unzip
+wget
+
+# look
+adw-gtk-theme
+papirus-icon-theme
+noto-fonts
+noto-fonts-cjk
+noto-fonts-emoji
+adwaita-fonts
+ttf-nerd-fonts-symbols
+ttf-nerd-fonts-symbols-mono
+dconf
+
+# dev / agents
+base-devel
+nodejs
+npm
+python-pip

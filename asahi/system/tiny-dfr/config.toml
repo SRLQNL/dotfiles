@@ -1,0 +1,21 @@
+# /etc/tiny-dfr/config.toml — Touch Bar (tiny-dfr 0.3.x). Installed by asahi/scripts/system-apply.
+# Overrides only these keys; everything else (incl. both key layers) comes from
+# /usr/share/tiny-dfr/config.toml. tiny-dfr panics on unknown types, so keep values as below.
+# OLED protection: tiny-dfr's built-in dim (30 s) / off (60 s) / off-with-lid stay untouched.
+
+# Media keys (brightness, volume, play) without Fn; Fn shows F1–F12. The globe/Fn key also
+# switches EN/RU in niri, so the layer you need most should not require holding Fn.
+MediaLayerDefault = true
+
+# Outlines are large static bright rectangles: off for OLED wear and a calmer look.
+ShowButtonOutlines = false
+
+# Slowly shift the whole image (anti burn-in; less visible with outlines off).
+EnablePixelShift = true
+
+# F-key labels in the system UI font (falls back to any bold sans if Geist is missing).
+FontTemplate = "Geist:medium"
+
+# Follow the main screen's brightness, capped a bit below the default 128 (0–255).
+AdaptiveBrightness = true
+ActiveBrightness = 112

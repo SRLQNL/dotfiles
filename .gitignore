@@ -25,3 +25,43 @@ hosts/desktop-srl/scripts/ru-vps-restore.sh
 **/*.sqlite-*
 **/__pycache__/**
 **/*.pyc
+
+# --- asahi-niri branch: secrets and private state must never be committed ---
+**/[Hh]app*
+**/.config/[Hh]app*
+**/.local/share/[Hh]app/**
+# ...except our own launcher override (no secrets: it only sets QT_QPA_PLATFORM)
+!asahi/stow/apps/.local/share/applications/Happ.desktop
+**/.claude/**
+**/.claude.json
+**/.credentials.json
+**/.npmrc
+**/.netrc
+**/mozilla/**
+**/system-connections/**
+**/keyrings/**
+**/*.kdbx
+**/*.pem
+**/*.key
+**/id_*
+!**/id_*.pub
+**/*.ovpn
+**/wg*.conf
+**/awg*.conf
+**/*.local.env
+**/environment.d/*secret*
+**/.env
+**/.env.*
+**/.git-credentials
+**/.codex/**
+**/.aws/**
+**/.gnupg/**
+**/*.p12
+**/*.pfx
+**/*.asc
+**/*.gpg
+**/Cookies
+**/*.nmconnection
+**/hosts.yml
+# research reports from Stage A: local only (they describe the live machine in detail)
+asahi/docs/research/

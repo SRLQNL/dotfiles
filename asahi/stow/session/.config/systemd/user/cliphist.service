@@ -1,0 +1,13 @@
+[Unit]
+Description=Clipboard history store (cliphist, 50 entries)
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/wl-paste --watch /usr/bin/cliphist -max-items 50 store
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

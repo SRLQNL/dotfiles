@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Generate the Nocturne wallpaper pair from theme tokens. Python stdlib only, deterministic.
+
+  <outdir>/<theme>.png       desktop: soft violet/rose/blue light fields on bg0, vignette, fine grain
+  <outdir>/<theme>-blur.png  lock screen / greeter / overview backdrop: same composition,
+                             darker and flatter, dithered instead of grained
+
+Colours come from theme/<theme>.toml: the base is bg0, and each light field takes the hue
+and chroma of a token (accent, accent_alt, ansi4) at a fixed low OKLCH lightness, so the
+picture follows the palette. Fields are Gaussians blended in linear light. Grain/dither is
+added in gamma-encoded space (even in the shadows) from a fixed seed, so the same tokens
+always give byte-identical PNGs. Files are written atomically (tmp + rename).
+
+Usage: gen-wallpaper [--size 2560x1600] [--only sharp|blur] [--theme nocturne] OUTDIR
+Based on the Stage A research generator (docs/research/04-visual-concepts.md, Appendix C).
+"""
+import argparse
+import math
+import os
+import pathlib
+import random
+import struct
+import sys
+import tempfile
+import tomllib
+import zlib
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent  # asahi/
+SEED = 7
+
+# Light fields: token, OKLCH lightness, chroma factor (x token chroma),
+# centre x, centre y (fractions of W, H), radius (fraction of max(W, H)), strength.
+FIELDS = [
+    ("accent",     0.36, 0.94, 0.22, 0.28, 0.55, 0.85),  # violet glow, upper left
+    ("accent_alt", 0.40, 0.92, 0.86, 0.86, 0.50, 0.60),  # rose, lower right
+    ("ansi4",      0.35, 0.72, 0.62, 0.10, 0.35, 0.45),  # cold blue, top
+]
+VARIANTS = {
+    #        strength x, radius x, vignette, noise amplitude (8-bit levels, peak)
+    "sharp": (1.00, 1.00, 0.22, 3.0),
+    "blur":  (0.55, 1.25, 0.30, 0.5),
+}
+
+
+def srgb_to_lin(c: float) -> float:
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def lin_to_srgb(c: float) -> float:
+    c = min(1.0, max(0.0, c))
+    return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
+
+
+def hex_to_lin(h: str) -> list[float]:
+    h = h.lstrip("#")
+    return [srgb_to_lin(int(h[i:i + 2], 16) / 255) for i in (0, 2, 4)]
+
+
+def lin_to_oklch(rgb: list[float]) -> tuple[float, float, float]:
+    r, g, b = rgb
+    l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3)
+    m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3)
+    s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ** (1 / 3)
+    L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s
+    a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
+    bb = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+    return L, math.hypot(a, bb), math.atan2(bb, a)
+
+
+def oklch_to_lin(L: float, C: float, h: float) -> list[float]:
+    a, b = C * math.cos(h), C * math.sin(h)
+    l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+            -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+            -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s]
+
+
+def pigment(token_hex: str, L: float, chroma_factor: float) -> list[float]:
+    """Token hue/chroma at lightness L, chroma reduced until it fits in sRGB."""
+    _, C, h = lin_to_oklch(hex_to_lin(token_hex))
+    C *= chroma_factor
+    while True:
+        rgb = oklch_to_lin(L, C, h)
+        if all(-1e-6 <= c <= 1 + 1e-6 for c in rgb) or C < 1e-3:
+            return [min(1.0, max(0.0, c)) for c in rgb]
+        C *= 0.97
+
+
+def render(colors: dict[str, str], W: int, H: int, variant: str) -> bytes:
+    k_strength, k_radius, vignette, amp = VARIANTS[variant]
+    base = hex_to_lin(colors["bg0"])
+    fields = []
+    for token, L, cf, cx, cy, r, s in FIELDS:
+        col = pigment(colors[token], L, cf)
+        rad = r * k_radius * max(W, H)
+        # exp(-3 d^2/r^2) is separable: precompute the x factor per column.
+        gx = [math.exp(-3.0 * ((x - cx * W) / rad) ** 2) for x in range(W)]
+        fields.append((col, s * k_strength, gx, cy * H, rad))
+    vx2 = [((x / W - 0.5) * 2) ** 2 for x in range(W)]
+    LUTN = 65535  # fine enough near black (< 0.05 of an 8-bit level per step)
+    lut = [lin_to_srgb(i / LUTN) * 255 for i in range(LUTN + 1)]  # linear -> 8-bit float
+    rnd = random.Random(SEED)
+    rows = []
+    for y in range(H):
+        gys = [(col, s * math.exp(-3.0 * ((y - by) / rad) ** 2), gx)
+               for col, s, gx, by, rad in fields]
+        vy2 = ((y / H - 0.5) * 2) ** 2
+        row = bytearray(1 + 3 * W)  # leading 0 = PNG filter "none"
+        i = 1
+        for x in range(W):
+            r, g, b = base
+            for col, sy, gx in gys:
+                w = sy * gx[x]
+                r += (col[0] - r) * w
+                g += (col[1] - g) * w
+                b += (col[2] - b) * w
+            v = 1.0 - vignette * (vx2[x] + vy2) * 0.5
+            # monochrome triangular noise in 8-bit (gamma-encoded) units
+            n = (rnd.random() - rnd.random()) * amp
+            for c in (r * v, g * v, b * v):
+                q = int(lut[min(LUTN, int(c * LUTN + 0.5))] + n + 0.5)
+                row[i] = 0 if q < 0 else 255 if q > 255 else q
+                i += 1
+        rows.append(bytes(row))
+
+    def chunk(t: bytes, d: bytes) -> bytes:
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"".join(rows), 9))
+            + chunk(b"IEND", b""))
+
+
+def write_atomic(path: pathlib.Path, data: bytes) -> None:
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("outdir")
+    ap.add_argument("--size", default="2560x1600", help="WxH in device pixels (default 2560x1600)")
+    ap.add_argument("--only", choices=sorted(VARIANTS), help="render just one variant")
+    ap.add_argument("--theme", default="nocturne", help="theme/<name>.toml (default nocturne)")
+    args = ap.parse_args()
+    try:
+        W, H = (int(v) for v in args.size.lower().split("x"))
+        assert W > 0 and H > 0
+    except (ValueError, AssertionError):
+        sys.exit(f"gen-wallpaper: bad --size {args.size!r}")
+    colors = tomllib.loads((ROOT / "theme" / f"{args.theme}.toml").read_text())["colors"]
+    out = pathlib.Path(args.outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    for variant in [args.only] if args.only else ["sharp", "blur"]:
+        name = f"{args.theme}.png" if variant == "sharp" else f"{args.theme}-blur.png"
+        write_atomic(out / name, render(colors, W, H, variant))
+        print(f"gen-wallpaper: {out / name} ({W}x{H}, {variant})")
+
+
+if __name__ == "__main__":
+    main()

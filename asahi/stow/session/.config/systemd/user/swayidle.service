@@ -1,0 +1,19 @@
+[Unit]
+Description=Idle manager: lock at 5 min, screen off at 5.5 min, lock before sleep
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+
+[Service]
+# Same timings as the Void dotfiles. "lock" fires on `loginctl lock-session` (idle timeout,
+# lid/suspend via before-sleep) so there is one locking path: lock.sh -> hyprlock.
+ExecStart=/usr/bin/swayidle -w \
+    timeout 300 'loginctl lock-session' \
+    timeout 330 'niri msg action power-off-monitors' \
+    lock '%h/.config/niri/scripts/lock.sh' \
+    before-sleep '%h/.config/niri/scripts/lock.sh --sleep'
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

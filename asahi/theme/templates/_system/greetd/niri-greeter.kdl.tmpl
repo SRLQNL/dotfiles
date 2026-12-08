@@ -1,0 +1,67 @@
+// Minimal niri session for the greeter: ReGreet gets correct fractional scaling (cage can't).
+// GENERATED from asahi/theme/templates/_system/greetd/niri-greeter.kdl.tmpl by
+// asahi/scripts/render-theme; installed as /etc/greetd/niri-greeter.kdl and started by greetd
+// (config.toml, written by the lead) as the greeter user. Validate: niri validate -c <file>
+// The only bind is the session's EN/RU switch (Fn); nothing that spawns programs.
+
+output "eDP-1" {
+    scale 1.75
+}
+
+input {
+    keyboard {
+        xkb {
+            layout "us,ru"
+        }
+    }
+    // Same trackpad feel as the session (stow/niri hardware.kdl).
+    touchpad {
+        tap
+        natural-scroll
+        click-method "clickfinger"
+    }
+}
+
+cursor {
+    xcursor-theme "{{cursor_theme}}"
+    xcursor-size {{cursor_size}}
+}
+
+prefer-no-csd
+
+hotkey-overlay {
+    skip-at-startup
+}
+
+// No hot corner / overview in the greeter.
+gestures {
+    hot-corners {
+        off
+    }
+}
+
+layout {
+    gaps 0
+    background-color "{{bg0}}"
+    focus-ring {
+        off
+    }
+    border {
+        off
+    }
+}
+
+// Globe/Fn switches EN/RU, as in the session (no xkb toggle option on purpose).
+binds {
+    XF86Fn repeat=false { switch-layout "next"; }
+}
+
+// ReGreet is the only window: show it full screen.
+window-rule {
+    open-fullscreen true
+}
+
+// Don't write screenshots or config-error toasts into the greeter's home.
+screenshot-path null
+
+spawn-sh-at-startup "regreet; niri msg action quit --skip-confirmation"

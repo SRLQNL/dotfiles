@@ -1,0 +1,24 @@
+# GTK 3 settings — Nocturne. GENERATED from asahi/theme/templates/look/.config/gtk-3.0/settings.ini.tmpl
+# by asahi/scripts/render-theme; edit the template or theme/nocturne.toml instead.
+# On Wayland GTK also reads org.gnome.desktop.interface (scripts/gsettings-apply sets the same values).
+[Settings]
+gtk-theme-name=adw-gtk3-dark
+gtk-application-prefer-dark-theme=true
+gtk-icon-theme-name={{icon_theme}}
+gtk-cursor-theme-name={{cursor_theme}}
+gtk-cursor-theme-size={{cursor_size}}
+gtk-font-name={{ui}} {{ui_size}}
+# Buttons on the right; niri has no minimize, so no minimize button.
+gtk-decoration-layout=:maximize,close
+gtk-enable-animations=true
+gtk-primary-button-warps-slider=true
+gtk-cursor-blink=true
+gtk-cursor-blink-time=1000
+# Retina (227 ppi): grayscale AA, no hinting. Must match fontconfig/fonts.conf.
+gtk-xft-antialias=1
+gtk-xft-hinting=0
+gtk-xft-hintstyle=hintnone
+gtk-xft-rgba=none
+# Privacy: no recent-files history.
+gtk-recent-files-enabled=false
+gtk-recent-files-max-age=0

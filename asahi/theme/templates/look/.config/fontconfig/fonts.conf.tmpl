@@ -1,0 +1,83 @@
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<!--
+  Nocturne fontconfig for a 227 ppi Retina panel at scale 1.75.
+  GENERATED from asahi/theme/templates/look/.config/fontconfig/fonts.conf.tmpl by
+  asahi/scripts/render-theme; edit the template or theme/nocturne.toml instead.
+  Loaded by /etc/fonts/conf.d/50-user.conf, i.e. after 49-sansserif.conf and before 60-latin.conf.
+
+  Hinting: hintnone (no hinting). At 227 ppi a logical pixel is 1.75 device pixels and
+  stems are 2+ px wide, so grid-fitting buys little. GTK3 apps render at 2x and niri scales
+  them by 0.875, which undoes any grid fit anyway. GTK4/libadwaita already render unhinted,
+  so this makes foot, fuzzel, GTK3 and Firefox match them and keeps Geist's proportions
+  (as on macOS). Trade-off: small text in foot/fuzzel has slightly softer horizontal edges
+  than with hintslight. If that bothers you, change hintstyle to hintslight and hinting
+  to true below, and font-hinting to 'slight' in scripts/gsettings-apply.
+
+  No synthetic bold/oblique rules here: Geist, Geist Mono and Noto ship real bold and
+  italic faces (the system's 90-synthetic.conf still covers fonts that don't).
+-->
+<fontconfig>
+
+  <!-- Rendering: grayscale antialiasing, no subpixel order, no LCD filter, no hinting. -->
+  <match target="font">
+    <edit name="antialias" mode="assign"><bool>true</bool></edit>
+    <edit name="hinting" mode="assign"><bool>false</bool></edit>
+    <edit name="hintstyle" mode="assign"><const>hintnone</const></edit>
+    <edit name="rgba" mode="assign"><const>none</const></edit>
+    <edit name="lcdfilter" mode="assign"><const>lcdnone</const></edit>
+  </match>
+
+  <!-- No embedded bitmap strikes in outline fonts. Colour fonts are excluded:
+       Noto Color Emoji is a CBDT bitmap font and would lose its glyphs. -->
+  <match target="font">
+    <test name="color" compare="eq"><bool>false</bool></test>
+    <edit name="embeddedbitmap" mode="assign"><bool>false</bool></edit>
+  </match>
+
+  <!-- Generic families. Order: design font, Nerd symbols, colour emoji, then Noto for
+       scripts the design fonts lack (Greek extensions, CJK, ...). Geist covers Cyrillic. -->
+  <alias>
+    <family>sans-serif</family>
+    <prefer>
+      <family>{{ui}}</family>
+      <family>{{symbols}}</family>
+      <family>Noto Color Emoji</family>
+      <family>Noto Sans</family>
+      <family>Noto Sans CJK JP</family>
+    </prefer>
+  </alias>
+
+  <alias>
+    <family>system-ui</family>
+    <prefer>
+      <family>{{ui}}</family>
+      <family>{{symbols}}</family>
+      <family>Noto Color Emoji</family>
+      <family>Noto Sans</family>
+      <family>Noto Sans CJK JP</family>
+    </prefer>
+  </alias>
+
+  <alias>
+    <family>monospace</family>
+    <prefer>
+      <family>{{mono}}</family>
+      <family>{{symbols_mono}}</family>
+      <family>Noto Color Emoji</family>
+      <family>Noto Sans Mono</family>
+      <family>Noto Sans Mono CJK JP</family>
+    </prefer>
+  </alias>
+
+  <!-- The design fonts themselves fall back to the same chains when a glyph is missing. -->
+  <alias>
+    <family>{{ui}}</family>
+    <default><family>sans-serif</family></default>
+  </alias>
+  <alias>
+    <family>{{mono}}</family>
+    <default><family>monospace</family></default>
+  </alias>
+
+</fontconfig>

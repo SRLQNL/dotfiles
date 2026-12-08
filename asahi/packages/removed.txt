@@ -1,0 +1,5 @@
+# Removed or masked on purpose (do not reinstall/unmask without reading docs/DECISIONS.md)
+mako                    # removed: swaync is the only notification daemon (both claim org.freedesktop.Notifications)
+# masked user units (systemctl --user mask): localsearch-3, localsearch-control-3, localsearch-writeback-3
+#   GNOME file indexer pulled in by dependencies; constant disk/CPU work with no consumer here.
+# disabled system units: systemd-networkd(.socket, -wait-online) — NetworkManager manages Wi-Fi/VPN

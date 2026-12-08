@@ -1,0 +1,97 @@
+# Theme: nocturne (btop >= 1.4)
+# GENERATED from asahi/theme/templates/cli/.config/btop/themes/nocturne.theme.tmpl
+# by asahi/scripts/render-theme; edit the template or theme/nocturne.toml, not this file.
+# Selected by `color_theme = "nocturne"` in ~/.config/btop/btop.conf.
+# An empty *_mid value makes btop blend *_start straight into *_end.
+
+# Main background (same as the foot terminal background)
+theme[main_bg]="{{bg1}}"
+
+# Main text color
+theme[main_fg]="{{text}}"
+
+# Title color for boxes
+theme[title]="{{text}}"
+
+# Highlight color for keyboard shortcuts
+theme[hi_fg]="{{accent}}"
+
+# Background and foreground of the selected item in the processes box
+theme[selected_bg]="{{selection}}"
+theme[selected_fg]="{{text}}"
+
+# Color of inactive/disabled text
+theme[inactive_fg]="{{muted}}"
+
+# Color of text appearing on top of graphs, i.e. uptime and current network graph scaling
+theme[graph_text]="{{text2}}"
+
+# Background color of the percentage meters
+theme[meter_bg]="{{border}}"
+
+# Misc colors for processes box including mini cpu graphs, details memory graph and details status text
+theme[proc_misc]="{{accent}}"
+
+# Box outline colors
+theme[cpu_box]="{{border_strong}}"
+theme[mem_box]="{{border_strong}}"
+theme[net_box]="{{border_strong}}"
+theme[proc_box]="{{border_strong}}"
+
+# Box divider line and small boxes line color
+theme[div_line]="{{border}}"
+
+# Temperature graph colors: mint -> amber -> coral
+theme[temp_start]="{{success}}"
+theme[temp_mid]="{{warn}}"
+theme[temp_end]="{{error}}"
+
+# CPU graph colors: lavender -> rose
+theme[cpu_start]="{{accent}}"
+theme[cpu_mid]=""
+theme[cpu_end]="{{accent_alt}}"
+
+# Mem/Disk free meter
+theme[free_start]="{{success}}"
+theme[free_mid]=""
+theme[free_end]="{{ansi10}}"
+
+# Mem/Disk cached meter
+theme[cached_start]="{{ansi4}}"
+theme[cached_mid]=""
+theme[cached_end]="{{ansi12}}"
+
+# Mem/Disk available meter
+theme[available_start]="{{ansi6}}"
+theme[available_mid]=""
+theme[available_end]="{{ansi14}}"
+
+# Mem/Disk used meter: lavender -> rose
+theme[used_start]="{{accent}}"
+theme[used_mid]=""
+theme[used_end]="{{accent_alt}}"
+
+# Download graph colors: lavender -> rose
+theme[download_start]="{{accent}}"
+theme[download_mid]=""
+theme[download_end]="{{accent_alt}}"
+
+# Upload graph colors: cyan -> mint
+theme[upload_start]="{{ansi6}}"
+theme[upload_mid]=""
+theme[upload_end]="{{success}}"
+
+# Process box color gradient for threads, mem and cpu usage: lavender -> rose
+theme[process_start]="{{accent}}"
+theme[process_mid]=""
+theme[process_end]="{{accent_alt}}"
+
+# Process box banner colors (paused / following); dark text on light fills
+theme[proc_pause_bg]="{{error}}"
+theme[proc_follow_bg]="{{accent}}"
+theme[proc_banner_bg]="{{accent_alt}}"
+theme[proc_banner_fg]="{{accent_fg}}"
+
+# Process following attributes
+theme[followed_bg]="{{accent}}"
+theme[followed_fg]="{{accent_fg}}"

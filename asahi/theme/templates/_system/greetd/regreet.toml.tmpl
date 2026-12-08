@@ -1,0 +1,29 @@
+# ReGreet 0.5.0 — Nocturne greeter look. GENERATED from
+# asahi/theme/templates/_system/greetd/regreet.toml.tmpl by asahi/scripts/render-theme;
+# installed as /etc/greetd/regreet.toml. Style sheet: /etc/greetd/regreet.css (default --style).
+# Everything referenced here must be readable by the greeter user, so it is all system-wide:
+# the wallpaper lives in /usr/share/backgrounds/nocturne/ and the icon theme is the stock
+# Papirus-Dark (the violet overlay theme is per-user, under ~).
+
+[background]
+path = "/usr/share/backgrounds/nocturne/nocturne-blur.png"
+fit = "Cover"
+
+[GTK]
+application_prefer_dark_theme = true
+theme_name = "adw-gtk3-dark"
+font_name = "{{ui}} 12"
+cursor_theme_name = "{{cursor_theme}}"
+cursor_blink = true
+icon_theme_name = "Papirus-Dark"
+
+[commands]
+reboot = ["systemctl", "reboot"]
+poweroff = ["systemctl", "poweroff"]
+
+[appearance]
+greeting_msg = "Welcome back"
+
+[widget.clock]
+format = "%H:%M"
+resolution = "1s"

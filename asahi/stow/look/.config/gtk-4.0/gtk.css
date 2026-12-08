@@ -1,0 +1,104 @@
+/* Nocturne colours for GTK 4 and libadwaita 1.10.
+ * GENERATED from asahi/theme/templates/look/.config/gtk-4.0/gtk.css.tmpl by
+ * asahi/scripts/render-theme. Edit the template or theme/nocturne.toml instead.
+ *
+ * Two layers, same values:
+ *   - @define-color: plain GTK 4 apps on the adw-gtk3-dark theme (and old libadwaita);
+ *   - :root CSS variables: libadwaita >= 1.6 ignores gtk-theme-name and reads only these.
+ * Status fills are light pastels, so their *-fg colour is bg0, not white (>= 7.9:1).
+ */
+
+/* accent */
+@define-color accent_color             #B9A2FF;
+@define-color accent_bg_color          #B9A2FF;
+@define-color accent_fg_color          #160F2A;
+
+/* surfaces */
+@define-color window_bg_color          #16151F;
+@define-color window_fg_color          #ECEAF6;
+@define-color view_bg_color            #111018;
+@define-color view_fg_color            #ECEAF6;
+@define-color headerbar_bg_color       #1D1C28;
+@define-color headerbar_fg_color       #ECEAF6;
+@define-color headerbar_backdrop_color #16151F;
+@define-color headerbar_border_color   rgba(236, 234, 246, 0.06);
+@define-color sidebar_bg_color         #1D1C28;
+@define-color sidebar_fg_color         #ECEAF6;
+@define-color sidebar_backdrop_color   #16151F;
+@define-color sidebar_border_color     #34324A;
+@define-color secondary_sidebar_bg_color       #16151F;
+@define-color secondary_sidebar_fg_color       #ECEAF6;
+@define-color secondary_sidebar_backdrop_color #16151F;
+@define-color secondary_sidebar_border_color   #34324A;
+@define-color card_bg_color            #232230;
+@define-color card_fg_color            #ECEAF6;
+@define-color popover_bg_color         #232230;
+@define-color popover_fg_color         #ECEAF6;
+@define-color dialog_bg_color          #232230;
+@define-color dialog_fg_color          #ECEAF6;
+@define-color thumbnail_bg_color       #2C2A3B;
+@define-color thumbnail_fg_color       #ECEAF6;
+
+/* status */
+@define-color success_color            #7FDDB5;
+@define-color success_bg_color         #7FDDB5;
+@define-color success_fg_color         #0B0A10;
+@define-color warning_color            #F1C27D;
+@define-color warning_bg_color         #F1C27D;
+@define-color warning_fg_color         #0B0A10;
+@define-color error_color              #FF7A8A;
+@define-color error_bg_color           #FF7A8A;
+@define-color error_fg_color           #0B0A10;
+@define-color destructive_color        #FF7A8A;
+@define-color destructive_bg_color     #FF7A8A;
+@define-color destructive_fg_color     #0B0A10;
+
+:root {
+  --accent-color: #B9A2FF;
+  --accent-bg-color: #B9A2FF;
+  --accent-fg-color: #160F2A;
+
+  --window-bg-color: #16151F;
+  --window-fg-color: #ECEAF6;
+  --view-bg-color: #111018;
+  --view-fg-color: #ECEAF6;
+  --headerbar-bg-color: #1D1C28;
+  --headerbar-fg-color: #ECEAF6;
+  --headerbar-backdrop-color: #16151F;
+  --headerbar-border-color: rgba(236, 234, 246, 0.06);
+  --sidebar-bg-color: #1D1C28;
+  --sidebar-fg-color: #ECEAF6;
+  --sidebar-backdrop-color: #16151F;
+  --sidebar-border-color: #34324A;
+  --secondary-sidebar-bg-color: #16151F;
+  --secondary-sidebar-fg-color: #ECEAF6;
+  --secondary-sidebar-backdrop-color: #16151F;
+  --secondary-sidebar-border-color: #34324A;
+  --card-bg-color: #232230;
+  --card-fg-color: #ECEAF6;
+  --popover-bg-color: #232230;
+  --popover-fg-color: #ECEAF6;
+  --dialog-bg-color: #232230;
+  --dialog-fg-color: #ECEAF6;
+  --thumbnail-bg-color: #2C2A3B;
+  --thumbnail-fg-color: #ECEAF6;
+
+  --success-color: #7FDDB5;
+  --success-bg-color: #7FDDB5;
+  --success-fg-color: #0B0A10;
+  --warning-color: #F1C27D;
+  --warning-bg-color: #F1C27D;
+  --warning-fg-color: #0B0A10;
+  --error-color: #FF7A8A;
+  --error-bg-color: #FF7A8A;
+  --error-fg-color: #0B0A10;
+  --destructive-color: #FF7A8A;
+  --destructive-bg-color: #FF7A8A;
+  --destructive-fg-color: #0B0A10;
+}
+
+/* text selection: the same muted violet as the terminal and the launcher */
+selection {
+  background-color: #3A3160;
+  color: #ECEAF6;
+}

@@ -1,0 +1,176 @@
+#!/bin/bash
+# System-level (root) parts of the asahi-niri setup. Run as: sudo scripts/system-apply <step>...
+#
+# Steps (each is idempotent, backs up what it replaces, validates and rolls back on failure):
+#   tiny-dfr     /etc/tiny-dfr/config.toml (media layer default, pixel shift, no outlines, brightness cap)
+#   zram         /etc/systemd/zram-generator.conf + start zram swap
+#   network      disable systemd-networkd (+socket, wait-online); NetworkManager stays the only manager
+#   bluetooth    enable + start bluetooth.service
+#   keyring      pam_gnome_keyring in /etc/pam.d/login and /etc/pam.d/greetd (unlock keyring at login)
+#   backgrounds  /usr/share/backgrounds/nocturne/*.png (readable by the greeter user)
+#   greeter      install greetd/ReGreet files into /etc/greetd (does NOT enable greetd)
+#   greetd-enable   enable greetd for the NEXT boot (never started from inside a running session)
+#   greetd-disable  back to text login on tty1
+#   safe         = tiny-dfr zram network bluetooth keyring backgrounds greeter
+#
+# Never touched: partitions, bootloader, kernel, speakersafetyd/asahi-audio, Happ, mirrors,
+# sudo, package signing. Backups: /var/backups/asahi-dotfiles/<timestamp>/<original path>.
+set -euo pipefail
+
+ASAHI="$(cd "$(dirname "$0")/.." && pwd)"
+SYS="$ASAHI/system"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+BK="/var/backups/asahi-dotfiles/$STAMP"
+
+[[ $EUID -eq 0 ]] || { echo "system-apply: run with sudo" >&2; exit 1; }
+(($#)) || { sed -n '2,19p' "$0"; exit 2; }
+
+say()  { printf '\033[1;35m::\033[0m %s\n' "$*"; }
+fail() { printf '\033[1;31m!!\033[0m %s\n' "$*" >&2; exit 1; }
+
+backup() { # backup <abs path>   (no-op if missing)
+    [[ -e "$1" || -L "$1" ]] || return 0
+    mkdir -p "$BK$(dirname "$1")"
+    cp -a -- "$1" "$BK$1"
+    say "backup $1 -> $BK$1"
+}
+
+restore() { # restore <abs path>  (from this run's backup, or remove if it did not exist)
+    if [[ -e "$BK$1" ]]; then cp -a -- "$BK$1" "$1"; else rm -f -- "$1"; fi
+}
+
+install_file() { # install_file <src> <dst> <mode>
+    if [[ -f "$2" ]] && cmp -s "$1" "$2"; then say "unchanged $2"; return 1; fi
+    backup "$2"
+    install -D -m "$3" -o root -g root "$1" "$2"
+    say "installed $2"
+}
+
+step_tiny_dfr() {
+    local dst=/etc/tiny-dfr/config.toml
+    python3 -I - "$SYS/tiny-dfr/config.toml" <<'EOF' || fail "tiny-dfr config does not match the shipped key types"
+import sys, tomllib
+base = tomllib.load(open("/usr/share/tiny-dfr/config.toml", "rb"))
+new = tomllib.load(open(sys.argv[1], "rb"))
+for k, v in new.items():
+    assert k in base and type(v) is type(base[k]), k
+EOF
+    install_file "$SYS/tiny-dfr/config.toml" "$dst" 644 || return 0
+    systemctl restart tiny-dfr.service
+    sleep 3
+    if ! systemctl -q is-active tiny-dfr.service \
+       || journalctl -u tiny-dfr.service --since "-5s" --no-pager -q | grep -qi panic; then
+        say "tiny-dfr failed with the new config — rolling back"
+        restore "$dst"
+        systemctl restart tiny-dfr.service
+        fail "tiny-dfr rolled back; see journalctl -u tiny-dfr"
+    fi
+    say "tiny-dfr running with the new config"
+}
+
+step_zram() {
+    install_file "$SYS/systemd/zram-generator.conf" /etc/systemd/zram-generator.conf 644 || true
+    systemctl daemon-reload
+    # the swap unit is activated asynchronously after the device is formatted: start it explicitly
+    systemctl start systemd-zram-setup@zram0.service dev-zram0.swap
+    swapon --show=NAME,SIZE,PRIO | grep -q zram0 || fail "zram0 swap not active"
+    say "zram swap: $(swapon --show=NAME,SIZE,PRIO --noheadings | grep zram0)"
+}
+
+step_network() {
+    local u
+    for u in systemd-networkd-wait-online.service systemd-networkd.socket systemd-networkd.service; do
+        if systemctl -q is-enabled "$u" 2>/dev/null; then
+            systemctl disable "$u" 2>&1 | sed 's/^/   /'
+        fi
+    done
+    # networkd manages no link here (wld0 and happ-xray are "unmanaged"), so stopping it is a no-op
+    systemctl stop systemd-networkd-wait-online.service systemd-networkd.service systemd-networkd.socket 2>/dev/null || true
+    systemctl -q is-active NetworkManager.service || fail "NetworkManager is not active"
+    say "network: NetworkManager only ($(nmcli -t -f STATE general))"
+}
+
+step_bluetooth() {
+    systemctl enable --now bluetooth.service 2>&1 | sed 's/^/   /'
+    systemctl -q is-active bluetooth.service || fail "bluetooth.service did not start"
+    say "bluetooth active"
+}
+
+pam_add() { # pam_add <file>
+    local f=$1
+    [[ -f "$f" ]] || fail "$f missing"
+    if grep -q pam_gnome_keyring.so "$f"; then say "unchanged $f"; return 0; fi
+    backup "$f"
+    local tmp; tmp=$(mktemp)
+    awk '
+        { print }
+        /^auth[ \t]+include[ \t]+system-local-login/    { print "auth       optional     pam_gnome_keyring.so" }
+        /^session[ \t]+include[ \t]+system-local-login/ { print "session    optional     pam_gnome_keyring.so auto_start" }
+    ' "$f" > "$tmp"
+    grep -c pam_gnome_keyring.so "$tmp" | grep -qx 2 || { rm -f "$tmp"; fail "$f: unexpected layout, not changed"; }
+    install -m 644 -o root -g root "$tmp" "$f"; rm -f "$tmp"
+    say "pam_gnome_keyring added to $f"
+}
+
+step_keyring() {
+    pam_add /etc/pam.d/login
+    pam_add /etc/pam.d/greetd
+}
+
+step_backgrounds() {
+    local src="${SUDO_USER:+$(getent passwd "$SUDO_USER" | cut -d: -f6)}/wallpapers"
+    [[ -f "$src/nocturne.png" && -f "$src/nocturne-blur.png" ]] \
+        || fail "generate wallpapers first: scripts/gen-wallpaper (expects $src/nocturne{,-blur}.png)"
+    install -D -m 644 -o root -g root "$src/nocturne.png" /usr/share/backgrounds/nocturne/nocturne.png
+    install -D -m 644 -o root -g root "$src/nocturne-blur.png" /usr/share/backgrounds/nocturne/nocturne-blur.png
+    say "backgrounds in /usr/share/backgrounds/nocturne"
+}
+
+step_greeter() {
+    local f
+    for f in config.toml regreet.toml regreet.css niri-greeter.kdl; do
+        [[ -f "$SYS/greetd/$f" ]] || fail "missing $SYS/greetd/$f (run scripts/render-theme)"
+    done
+    # Validate before installing: niri config and TOML syntax.
+    runuser -u greeter -- niri validate -c "$SYS/greetd/niri-greeter.kdl" >/dev/null 2>&1 \
+        || niri validate -c "$SYS/greetd/niri-greeter.kdl" || fail "niri-greeter.kdl invalid"
+    python3 -I -c 'import sys,tomllib; [tomllib.load(open(p,"rb")) for p in sys.argv[1:]]' \
+        "$SYS/greetd/config.toml" "$SYS/greetd/regreet.toml" || fail "greetd TOML invalid"
+    for f in regreet.toml regreet.css niri-greeter.kdl; do
+        install_file "$SYS/greetd/$f" "/etc/greetd/$f" 644 || true
+    done
+    install_file "$SYS/greetd/config.toml" /etc/greetd/config.toml 644 || true
+    systemd-tmpfiles --create /usr/lib/tmpfiles.d/regreet.conf
+    say "greeter files installed (greetd not enabled; use: system-apply greetd-enable)"
+}
+
+step_greetd_enable() {
+    [[ -f /etc/greetd/niri-greeter.kdl ]] || fail "run 'system-apply greeter' first"
+    grep -q 'niri-greeter.kdl' /etc/greetd/config.toml || fail "/etc/greetd/config.toml is not ours"
+    # enable only: starting it now would stop getty@tty1 and kill the running tty1 session.
+    systemctl enable greetd.service 2>&1 | sed 's/^/   /'
+    say "greetd enabled for the next boot. Fallback: Ctrl+Alt+F2 text login; undo: system-apply greetd-disable"
+}
+
+step_greetd_disable() {
+    systemctl disable greetd.service 2>&1 | sed 's/^/   /'
+    say "greetd disabled; tty1 text login returns on the next boot"
+}
+
+for s in "$@"; do
+    case "$s" in
+        tiny-dfr) step_tiny_dfr ;;
+        zram) step_zram ;;
+        network) step_network ;;
+        bluetooth) step_bluetooth ;;
+        keyring) step_keyring ;;
+        backgrounds) step_backgrounds ;;
+        greeter) step_greeter ;;
+        greetd-enable) step_greetd_enable ;;
+        greetd-disable) step_greetd_disable ;;
+        safe) for t in tiny_dfr zram network bluetooth keyring backgrounds greeter; do "step_$t"; done ;;
+        *) fail "unknown step: $s" ;;
+    esac
+done
+[[ -d "$BK" ]] && say "backups of replaced files: $BK"
+exit 0

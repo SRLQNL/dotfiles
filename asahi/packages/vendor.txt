@@ -1,0 +1,2 @@
+# Vendor packages: installed and updated by their own channel, never by these dotfiles.
+happ                    # Happ VPN client + happd.service (root). Settings are not managed here.

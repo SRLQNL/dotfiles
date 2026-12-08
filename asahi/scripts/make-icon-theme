@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Build the user icon theme "Papirus-Dark-Violet": Papirus-Dark with violet folders.
+
+What papirus-folders does by rewriting symlinks in /usr/share (as root), this does as an
+overlay theme in the user's data dir, so /usr/share is never modified:
+
+  <out>/index.theme      Inherits=Papirus-Dark,Papirus,breeze-dark,hicolor
+  <out>/<size>/places/   symlinks for the folder icons only:
+                         every places icon whose Papirus target is a *-blue* folder/user
+                         icon (folder.svg, folder-documents.svg, user-home.svg,
+                         inode-directory.svg, ...) -> the matching *-violet* file.
+                         Sizes without colour variants (16 px, monochrome in Papirus-Dark)
+                         get links to Papirus-Dark's own file, so GTK keeps using them
+                         instead of scaling down a 22 px violet folder.
+Everything else is inherited from Papirus-Dark.
+
+Idempotent: the theme is built in a temporary sibling directory and swapped in; an
+existing output directory is replaced only if this script created it (marker key in
+index.theme). Re-run after papirus-icon-theme updates (links point at real files).
+
+Usage: make-icon-theme [--color violet] [--base /usr/share/icons/Papirus-Dark] [OUTPUT_DIR]
+  default OUTPUT_DIR: ${XDG_DATA_HOME:-~/.local/share}/icons/Papirus-Dark-Violet
+"""
+import argparse
+import configparser
+import os
+import re
+import shutil
+import sys
+import tempfile
+
+THEME = "Papirus-Dark-Violet"
+MARKER = "X-Generated-By"
+MARKER_VALUE = "asahi/scripts/make-icon-theme"
+BLUE = re.compile(r"^(folder|user)-blue(-.+)?\.svg$")
+DIR_KEYS = ("Size", "Scale", "Context", "Type", "MinSize", "MaxSize", "Threshold")
+
+
+def die(msg: str) -> None:
+    sys.exit(f"make-icon-theme: {msg}")
+
+
+def read_index(path: str) -> configparser.ConfigParser:
+    cp = configparser.ConfigParser(interpolation=None, strict=False)
+    cp.optionxform = str  # keep key case
+    with open(path, encoding="utf-8") as fh:
+        cp.read_file(fh)
+    return cp
+
+
+def places_dirs(index: configparser.ConfigParser) -> tuple[list[str], list[str]]:
+    """Non-symbolic places directories listed by the base theme (plain, scaled)."""
+    head = index["Icon Theme"]
+    def pick(key: str) -> list[str]:
+        out = []
+        for d in head.get(key, "").split(","):
+            d = d.strip()
+            if d.endswith("/places") and "symbolic" not in d and index.has_section(d):
+                out.append(d)
+        return out
+    return pick("Directories"), pick("ScaledDirectories")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("output", nargs="?", help="theme directory to (re)build")
+    ap.add_argument("--color", default="violet", help="Papirus folder colour (default: violet)")
+    ap.add_argument("--base", default="/usr/share/icons/Papirus-Dark", help="base theme dir")
+    args = ap.parse_args()
+
+    data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    out = os.path.abspath(args.output or os.path.join(data_home, "icons", THEME))
+    base = os.path.abspath(args.base)
+    color = args.color
+    if not re.fullmatch(r"[a-z]+", color):
+        die(f"bad colour {color!r}")
+    if not os.path.isfile(os.path.join(base, "index.theme")):
+        die(f"{base}/index.theme not found (is papirus-icon-theme installed?)")
+    if out == "/" or out.startswith("/usr/") or out == os.path.expanduser("~"):
+        die(f"refusing to write to {out}")
+
+    # Refuse to replace a directory this script did not create.
+    if os.path.lexists(out):
+        idx = os.path.join(out, "index.theme")
+        ours = False
+        if os.path.isdir(out) and not os.path.islink(out) and os.path.isfile(idx):
+            try:
+                ours = read_index(idx)["Icon Theme"].get(MARKER) == MARKER_VALUE
+            except (configparser.Error, KeyError):
+                ours = False
+        if not ours:
+            die(f"{out} exists and was not made by this script; move it away first")
+
+    index = read_index(os.path.join(base, "index.theme"))
+    plain, scaled = places_dirs(index)
+    if not plain:
+        die(f"no places directories in {base}/index.theme")
+
+    # Pass 1: in every places dir, names that resolve to a blue folder and have a
+    # violet sibling -> link target.
+    links: dict[str, dict[str, str]] = {}
+    recolored: set[str] = set()
+    for d in plain + scaled:
+        real = os.path.realpath(os.path.join(base, d))
+        if not os.path.isdir(real):
+            continue
+        for name in sorted(os.listdir(real)):
+            if not name.endswith(".svg") or name.startswith(("folder-blue", "user-blue")):
+                continue
+            final = os.path.realpath(os.path.join(real, name))
+            m = BLUE.match(os.path.basename(final))
+            if not m:
+                continue
+            target = os.path.join(os.path.dirname(final),
+                                  f"{m.group(1)}-{color}{m.group(2) or ''}.svg")
+            if os.path.isfile(target):
+                links.setdefault(d, {})[name] = os.path.realpath(target)
+                recolored.add(name)
+
+    if not recolored:
+        die(f"no '{color}' folder variants found under {base}")
+
+    # Pass 2: sizes without colour variants keep the base theme's own icon for those names.
+    for d in plain + scaled:
+        real = os.path.realpath(os.path.join(base, d))
+        if not os.path.isdir(real):
+            continue
+        for name in recolored:
+            if name in links.get(d, {}):
+                continue
+            src = os.path.join(real, name)
+            if os.path.exists(src):
+                links.setdefault(d, {})[name] = os.path.realpath(src)
+
+    used_plain = [d for d in plain if links.get(d)]
+    used_scaled = [d for d in scaled if links.get(d)]
+
+    lines = [
+        "[Icon Theme]",
+        f"Name={THEME}",
+        f"Comment=Papirus-Dark with {color} folders (overlay, nothing in /usr/share changed)",
+        "Inherits=Papirus-Dark,Papirus,breeze-dark,hicolor",
+        "Example=folder",
+        f"{MARKER}={MARKER_VALUE}",
+        "",
+        "Directories=" + ",".join(used_plain),
+    ]
+    if used_scaled:
+        lines.append("ScaledDirectories=" + ",".join(used_scaled))
+    for d in used_plain + used_scaled:
+        lines += ["", f"[{d}]"]
+        lines += [f"{k}={index[d][k]}" for k in DIR_KEYS if k in index[d]]
+    lines.append("")
+
+    parent = os.path.dirname(out)
+    os.makedirs(parent, exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix=f".{THEME}.", dir=parent)
+    try:
+        os.chmod(tmp, 0o755)
+        for d, entries in links.items():
+            os.makedirs(os.path.join(tmp, d), exist_ok=True)
+            for name, target in entries.items():
+                os.symlink(target, os.path.join(tmp, d, name))
+        with open(os.path.join(tmp, "index.theme"), "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines))
+        old = None
+        if os.path.lexists(out):
+            old = tempfile.mkdtemp(prefix=f".{THEME}.old.", dir=parent)
+            os.rename(out, os.path.join(old, "theme"))
+        os.rename(tmp, out)
+        if old:
+            shutil.rmtree(old)
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+
+    n = sum(len(v) for v in links.values())
+    print(f"make-icon-theme: {out}: {len(recolored)} folder icons, {n} links "
+          f"in {len(used_plain) + len(used_scaled)} dirs ({color})")
+
+
+if __name__ == "__main__":
+    main()

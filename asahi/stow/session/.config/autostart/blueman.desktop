@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=blueman (disabled: managed by asahi dotfiles)
+Exec=blueman-applet
+Hidden=true

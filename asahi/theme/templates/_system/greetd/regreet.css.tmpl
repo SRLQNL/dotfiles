@@ -1,0 +1,142 @@
+/* ReGreet 0.5 (GTK 4 + adw-gtk3-dark) — Nocturne greeter.
+ * GENERATED from asahi/theme/templates/_system/greetd/regreet.css.tmpl by
+ * asahi/scripts/render-theme; installed as /etc/greetd/regreet.css (regreet's default --style).
+ * The greeter user has no ~/.config/gtk-4.0/gtk.css, so the palette is repeated here.
+ *
+ * ReGreet's widgets: window > overlay > { picture (background), frame.background (clock,
+ * hangs from the top edge), frame.background (login card: grid of labels, combo boxes,
+ * entries, buttons incl. button.suggested-action), box of power buttons, infobar }.
+ */
+
+/* palette (adw-gtk3 named colours + CSS variables) */
+@define-color accent_color             {{accent}};
+@define-color accent_bg_color          {{accent}};
+@define-color accent_fg_color          {{accent_fg}};
+@define-color window_bg_color          {{bg0}};
+@define-color window_fg_color          {{text}};
+@define-color view_bg_color            {{bg1}};
+@define-color view_fg_color            {{text}};
+@define-color card_bg_color            {{surface}};
+@define-color card_fg_color            {{text}};
+@define-color popover_bg_color         {{surface}};
+@define-color popover_fg_color         {{text}};
+@define-color dialog_bg_color          {{surface}};
+@define-color dialog_fg_color          {{text}};
+@define-color success_color            {{success}};
+@define-color success_bg_color         {{success}};
+@define-color success_fg_color         {{bg0}};
+@define-color warning_color            {{warn}};
+@define-color warning_bg_color         {{warn}};
+@define-color warning_fg_color         {{bg0}};
+@define-color error_color              {{error}};
+@define-color error_bg_color           {{error}};
+@define-color error_fg_color           {{bg0}};
+@define-color destructive_color        {{error}};
+@define-color destructive_bg_color     {{error}};
+@define-color destructive_fg_color     {{bg0}};
+/* legacy alias some widgets are painted with: make it the glass card colour */
+@define-color theme_bg_color           rgba({{surface.rgb}}, 0.88);
+
+:root {
+  --accent-color: {{accent}};
+  --accent-bg-color: {{accent}};
+  --accent-fg-color: {{accent_fg}};
+  --window-bg-color: {{bg0}};
+  --window-fg-color: {{text}};
+  --view-bg-color: {{bg1}};
+  --view-fg-color: {{text}};
+  --card-bg-color: {{surface}};
+  --card-fg-color: {{text}};
+  --popover-bg-color: {{surface}};
+  --popover-fg-color: {{text}};
+  --dialog-bg-color: {{surface}};
+  --dialog-fg-color: {{text}};
+  --success-bg-color: {{success}};
+  --success-fg-color: {{bg0}};
+  --warning-bg-color: {{warn}};
+  --warning-fg-color: {{bg0}};
+  --error-bg-color: {{error}};
+  --error-fg-color: {{bg0}};
+  --destructive-bg-color: {{error}};
+  --destructive-fg-color: {{bg0}};
+}
+
+window.background {
+  background-color: {{bg0}};
+  color: {{text}};
+}
+
+/* glass cards: login box and clock */
+frame.background {
+  background-color: rgba({{surface.rgb}}, 0.88);
+  color: {{text}};
+  border: 1px solid rgba({{text.rgb}}, 0.08);
+  border-radius: {{radius_panel}}px;
+  box-shadow: 0 16px 40px rgba({{bg0.rgb}}, 0.6);
+}
+
+/* the clock card's only child is its label (the login card holds a grid) */
+frame.background > label {
+  padding: 8px 24px;
+  font-size: 15pt;
+  font-weight: 600;
+  font-feature-settings: "tnum";
+}
+
+label {
+  color: {{text2}};
+}
+
+entry,
+combobox button.combo {
+  min-height: 36px;
+  border-radius: {{radius_control}}px;
+  background-color: {{bg1}};
+  color: {{text}};
+  border: 1px solid {{border_strong}};
+  box-shadow: none;
+}
+
+entry:focus-within {
+  border-color: {{accent}};
+  outline: 1px solid {{accent}};
+  outline-offset: -2px;
+}
+
+entry > text > placeholder {
+  color: {{muted}};
+}
+
+button {
+  min-height: 36px;
+  border-radius: {{radius_control}}px;
+}
+
+button.suggested-action {
+  background-color: {{accent}};
+  color: {{accent_fg}};
+}
+
+button.suggested-action:hover {
+  background-color: mix({{accent}}, {{text}}, 0.15);
+}
+
+button.destructive-action {
+  background-color: rgba({{error.rgb}}, 0.15);
+  color: {{error}};
+}
+
+popover > contents {
+  background-color: {{surface}};
+  color: {{text}};
+  border-radius: {{radius_control}}px;
+}
+
+selection {
+  background-color: {{selection}};
+  color: {{text}};
+}
+
+infobar > revealer > box {
+  border-radius: {{radius_card}}px;
+}

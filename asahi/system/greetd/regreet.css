@@ -1,0 +1,142 @@
+/* ReGreet 0.5 (GTK 4 + adw-gtk3-dark) — Nocturne greeter.
+ * GENERATED from asahi/theme/templates/_system/greetd/regreet.css.tmpl by
+ * asahi/scripts/render-theme; installed as /etc/greetd/regreet.css (regreet's default --style).
+ * The greeter user has no ~/.config/gtk-4.0/gtk.css, so the palette is repeated here.
+ *
+ * ReGreet's widgets: window > overlay > { picture (background), frame.background (clock,
+ * hangs from the top edge), frame.background (login card: grid of labels, combo boxes,
+ * entries, buttons incl. button.suggested-action), box of power buttons, infobar }.
+ */
+
+/* palette (adw-gtk3 named colours + CSS variables) */
+@define-color accent_color             #B9A2FF;
+@define-color accent_bg_color          #B9A2FF;
+@define-color accent_fg_color          #160F2A;
+@define-color window_bg_color          #0B0A10;
+@define-color window_fg_color          #ECEAF6;
+@define-color view_bg_color            #111018;
+@define-color view_fg_color            #ECEAF6;
+@define-color card_bg_color            #232230;
+@define-color card_fg_color            #ECEAF6;
+@define-color popover_bg_color         #232230;
+@define-color popover_fg_color         #ECEAF6;
+@define-color dialog_bg_color          #232230;
+@define-color dialog_fg_color          #ECEAF6;
+@define-color success_color            #7FDDB5;
+@define-color success_bg_color         #7FDDB5;
+@define-color success_fg_color         #0B0A10;
+@define-color warning_color            #F1C27D;
+@define-color warning_bg_color         #F1C27D;
+@define-color warning_fg_color         #0B0A10;
+@define-color error_color              #FF7A8A;
+@define-color error_bg_color           #FF7A8A;
+@define-color error_fg_color           #0B0A10;
+@define-color destructive_color        #FF7A8A;
+@define-color destructive_bg_color     #FF7A8A;
+@define-color destructive_fg_color     #0B0A10;
+/* legacy alias some widgets are painted with: make it the glass card colour */
+@define-color theme_bg_color           rgba(35, 34, 48, 0.88);
+
+:root {
+  --accent-color: #B9A2FF;
+  --accent-bg-color: #B9A2FF;
+  --accent-fg-color: #160F2A;
+  --window-bg-color: #0B0A10;
+  --window-fg-color: #ECEAF6;
+  --view-bg-color: #111018;
+  --view-fg-color: #ECEAF6;
+  --card-bg-color: #232230;
+  --card-fg-color: #ECEAF6;
+  --popover-bg-color: #232230;
+  --popover-fg-color: #ECEAF6;
+  --dialog-bg-color: #232230;
+  --dialog-fg-color: #ECEAF6;
+  --success-bg-color: #7FDDB5;
+  --success-fg-color: #0B0A10;
+  --warning-bg-color: #F1C27D;
+  --warning-fg-color: #0B0A10;
+  --error-bg-color: #FF7A8A;
+  --error-fg-color: #0B0A10;
+  --destructive-bg-color: #FF7A8A;
+  --destructive-fg-color: #0B0A10;
+}
+
+window.background {
+  background-color: #0B0A10;
+  color: #ECEAF6;
+}
+
+/* glass cards: login box and clock */
+frame.background {
+  background-color: rgba(35, 34, 48, 0.88);
+  color: #ECEAF6;
+  border: 1px solid rgba(236, 234, 246, 0.08);
+  border-radius: 18px;
+  box-shadow: 0 16px 40px rgba(11, 10, 16, 0.6);
+}
+
+/* the clock card's only child is its label (the login card holds a grid) */
+frame.background > label {
+  padding: 8px 24px;
+  font-size: 15pt;
+  font-weight: 600;
+  font-feature-settings: "tnum";
+}
+
+label {
+  color: #B6B2CC;
+}
+
+entry,
+combobox button.combo {
+  min-height: 36px;
+  border-radius: 8px;
+  background-color: #111018;
+  color: #ECEAF6;
+  border: 1px solid #4A4764;
+  box-shadow: none;
+}
+
+entry:focus-within {
+  border-color: #B9A2FF;
+  outline: 1px solid #B9A2FF;
+  outline-offset: -2px;
+}
+
+entry > text > placeholder {
+  color: #908CAA;
+}
+
+button {
+  min-height: 36px;
+  border-radius: 8px;
+}
+
+button.suggested-action {
+  background-color: #B9A2FF;
+  color: #160F2A;
+}
+
+button.suggested-action:hover {
+  background-color: mix(#B9A2FF, #ECEAF6, 0.15);
+}
+
+button.destructive-action {
+  background-color: rgba(255, 122, 138, 0.15);
+  color: #FF7A8A;
+}
+
+popover > contents {
+  background-color: #232230;
+  color: #ECEAF6;
+  border-radius: 8px;
+}
+
+selection {
+  background-color: #3A3160;
+  color: #ECEAF6;
+}
+
+infobar > revealer > box {
+  border-radius: 14px;
+}

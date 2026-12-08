@@ -1,0 +1,2 @@
+# bat. "ansi" uses the terminal's 16 colours, so bat follows foot's Nocturne palette.
+--theme=ansi

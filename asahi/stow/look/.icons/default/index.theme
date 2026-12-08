@@ -1,0 +1,6 @@
+# Default cursor for X11/Xwayland clients that read neither XCURSOR_THEME nor GTK settings.
+# GENERATED from asahi/theme/templates/look/.icons/default/index.theme.tmpl by asahi/scripts/render-theme.
+[Icon Theme]
+Name=Default
+Comment=Default cursor theme (Nocturne)
+Inherits=phinger-cursors-light

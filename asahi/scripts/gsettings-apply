@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Apply the Nocturne look to GSettings (read by GTK on Wayland, xdg-desktop-portal-gnome,
+libadwaita, Firefox, Electron and Qt's portal theme).
+
+Sources, so nothing is typed twice:
+  theme/nocturne.toml                         fonts, icon theme, cursor theme and size
+  stow/look/.config/gtk-3.0/settings.ini      (rendered) GTK theme, button layout, hinting
+                                              (the hinting there matches fontconfig)
+Usage: gsettings-apply [--dry-run | --check] [theme-name]
+  --dry-run  print the gsettings commands, change nothing
+  --check    exit 1 if any key differs from the wanted value, change nothing
+"""
+import configparser
+import pathlib
+import shutil
+import subprocess
+import sys
+import tomllib
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent  # asahi/
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+dry = "--dry-run" in sys.argv
+check = "--check" in sys.argv
+theme = args[0] if args else "nocturne"
+
+
+def die(msg: str) -> None:
+    sys.exit(f"gsettings-apply: {msg}")
+
+
+tokens = tomllib.loads((ROOT / "theme" / f"{theme}.toml").read_text())
+fonts, shape = tokens["fonts"], tokens["shape"]
+
+ini_path = ROOT / "stow" / "look" / ".config" / "gtk-3.0" / "settings.ini"
+if not ini_path.is_file():
+    die(f"{ini_path} missing; run scripts/render-theme first")
+ini = configparser.ConfigParser(interpolation=None)
+ini.optionxform = str
+ini.read(ini_path)
+gtk = ini["Settings"]
+
+HINTING = {"hintnone": "none", "hintslight": "slight", "hintmedium": "medium", "hintfull": "full"}
+hintstyle = gtk.get("gtk-xft-hintstyle", "hintslight")
+if hintstyle not in HINTING:
+    die(f"unknown gtk-xft-hintstyle {hintstyle!r} in {ini_path}")
+
+ui, ui_size = fonts["ui"], int(fonts["ui_size"])
+IFACE = "org.gnome.desktop.interface"
+WANT: list[tuple[str, str, object]] = [
+    (IFACE, "color-scheme", "prefer-dark"),
+    (IFACE, "gtk-theme", gtk["gtk-theme-name"]),
+    (IFACE, "icon-theme", shape["icon_theme"]),
+    (IFACE, "cursor-theme", shape["cursor_theme"]),
+    (IFACE, "cursor-size", int(shape["cursor_size"])),
+    (IFACE, "font-name", f"{ui} {ui_size}"),
+    (IFACE, "document-font-name", f"{ui} {ui_size + 1}"),
+    (IFACE, "monospace-font-name", f"{fonts['mono']} {ui_size}"),
+    # Closest of libadwaita's presets to lavender; only for apps that ignore gtk.css.
+    (IFACE, "accent-color", "purple"),
+    (IFACE, "font-antialiasing", "grayscale"),
+    (IFACE, "font-hinting", HINTING[hintstyle]),
+    ("org.gnome.desktop.wm.preferences", "button-layout", gtk["gtk-decoration-layout"]),
+]
+
+
+def gvariant(v: object) -> str:
+    if isinstance(v, int):
+        return str(v)
+    s = str(v).replace("\\", "\\\\").replace("'", "\\'")
+    return f"'{s}'"
+
+
+if not shutil.which("gsettings"):
+    die("gsettings not found (package glib2)")
+
+keys_cache: dict[str, set[str]] = {}
+
+
+def has_key(schema: str, key: str) -> bool:
+    if schema not in keys_cache:
+        r = subprocess.run(["gsettings", "list-keys", schema], capture_output=True, text=True)
+        keys_cache[schema] = set(r.stdout.split()) if r.returncode == 0 else set()
+    return key in keys_cache[schema]
+
+
+differs = 0
+for schema, key, value in WANT:
+    want = gvariant(value)
+    if not has_key(schema, key):
+        print(f"skip  {schema} {key}: key not in installed schemas", file=sys.stderr)
+        continue
+    cur = subprocess.run(["gsettings", "get", schema, key],
+                         capture_output=True, text=True).stdout.strip()
+    if cur == want:
+        print(f"ok    {schema} {key} {want}")
+        continue
+    differs += 1
+    if check:
+        print(f"diff  {schema} {key}: {cur} -> {want}")
+    elif dry:
+        print(f"gsettings set {schema} {key} {want!r}   # now {cur}")
+    else:
+        subprocess.run(["gsettings", "set", schema, key, want], check=True)
+        print(f"set   {schema} {key} {want}   (was {cur})")
+
+if check and differs:
+    sys.exit(1)

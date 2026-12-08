@@ -1,0 +1,12 @@
+[Unit]
+Description=Restore the last wallpaper
+PartOf=awww.service
+After=awww.service
+Requires=awww.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/niri/scripts/load_wallpaper.sh
+
+[Install]
+WantedBy=awww.service

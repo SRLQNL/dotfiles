@@ -1,0 +1,71 @@
+# Nocturne — the single source of truth for the desktop's look.
+#
+# Every colour/font/radius used by niri, waybar, swaync, fuzzel, foot, GTK,
+# hyprlock, ReGreet, starship and btop comes from here.
+# Edit this file, then run:  asahi/scripts/render-theme
+# (templates live in asahi/theme/templates/, output goes to asahi/stow/).
+#
+# Template syntax:   {{name}}      -> "#B9A2FF"
+#                    {{name.hex}}  -> "B9A2FF"      (fuzzel, hyprlock)
+#                    {{name.rgb}}  -> "185, 162, 255" (rgba() in CSS)
+#                    {{name.lower}} -> "#b9a2ff"
+# Non-colour tokens ([fonts], [shape]) are inserted verbatim.
+# Contrast ratios (WCAG 2.x) are documented in asahi/docs/research/04-visual-concepts.md §5.1.
+
+[colors]
+bg0           = "#0B0A10"  # deepest: overview backdrop, lock, greeter
+bg1           = "#111018"  # terminal, GTK views, inputs
+bg2           = "#16151F"  # window background
+bg3           = "#1D1C28"  # headerbar, sidebar
+surface       = "#232230"  # bar slab, cards, popovers, notifications
+overlay       = "#2C2A3B"  # hover, neutral selected rows
+border        = "#34324A"  # hairlines on opaque surfaces
+border_strong = "#4A4764"  # inputs, separators, inactive indicators
+text          = "#ECEAF6"  # primary text       (15.2:1 on bg2)
+text2         = "#B6B2CC"  # secondary text, icons (8.8:1 on bg2)
+muted         = "#908CAA"  # timestamps, placeholders (5.6:1 on bg2)
+accent        = "#B9A2FF"  # lavender: focus, active, matches (8.3:1 on bg2)
+accent_fg     = "#160F2A"  # text on lavender fills (8.5:1)
+accent_alt    = "#F59BC4"  # rose: unread, gradient end, rare emphasis
+success       = "#7FDDB5"  # mint: charging, ok
+warn          = "#F1C27D"  # amber: low battery, warnings
+error         = "#FF7A8A"  # coral: critical, destructive, screencast
+selection     = "#3A3160"  # text/launcher selection
+# terminal (foot) ANSI-16, background bg1, foreground term_fg (15.0:1)
+term_fg       = "#E6E3F2"
+ansi0         = "#1D1C28"
+ansi1         = "#FF7A8A"
+ansi2         = "#7FDDB5"
+ansi3         = "#F1C27D"
+ansi4         = "#8AB4FF"
+ansi5         = "#C3A6FF"
+ansi6         = "#7DD3E0"
+ansi7         = "#C9C6DA"
+ansi8         = "#67637F"
+ansi9         = "#FF9AA6"
+ansi10        = "#A3EDCB"
+ansi11        = "#F8D9A6"
+ansi12        = "#ADC9FF"
+ansi13        = "#D9C7FF"
+ansi14        = "#A6E4EE"
+ansi15        = "#F2F0FA"
+
+[fonts]
+ui        = "Geist"
+mono      = "Geist Mono"
+symbols   = "Symbols Nerd Font"
+symbols_mono = "Symbols Nerd Font Mono"
+ui_size   = "10"     # GTK points (≈13.3 logical px at scale 1.75)
+mono_size = "13"     # terminal points — same apparent size as the old Noto Sans Mono 13
+
+[shape]
+gap            = "12"   # niri gaps (user's value from the dotfiles)
+radius_window  = "14"
+radius_bar     = "12"
+radius_launcher = "16"
+radius_card    = "14"
+radius_panel   = "18"
+radius_control = "8"
+cursor_theme   = "phinger-cursors-light"
+cursor_size    = "24"
+icon_theme     = "Papirus-Dark-Violet"  # user theme: Papirus-Dark + violet folders (scripts/make-icon-theme)

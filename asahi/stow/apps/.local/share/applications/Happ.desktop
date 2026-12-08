@@ -1,0 +1,10 @@
+[Desktop Entry]
+# Override of /usr/share/applications/Happ.desktop: run Happ's bundled Qt natively on
+# Wayland (sharp at scale 1.75, no Xwayland). Delete this file to return to X11.
+Type=Application
+Name=Happ
+Exec=env QT_QPA_PLATFORM=wayland /opt/happ/bin/Happ %f
+Icon=happ
+MimeType=application/x-happ;
+Categories=Network;
+Terminal=false

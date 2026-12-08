@@ -1,0 +1,168 @@
+// Nocturne — niri visual layer. GENERATED from asahi/theme/templates/niri/.config/niri/theme.kdl.tmpl
+// by asahi/scripts/render-theme. Edit the template or theme/nocturne.toml, never this file.
+// Radii here MUST equal the client CSS radii (waybar {{radius_bar}}, fuzzel {{radius_launcher}},
+// swaync panel {{radius_panel}}): niri uses them as the blur/shadow shape.
+
+layout {
+    gaps {{gap}}
+
+    // Overview and the gaps between workspaces show bg0; windows are opaque.
+    background-color "{{bg0}}"
+
+    focus-ring {
+        width 2
+        active-gradient from="{{accent}}" to="{{accent_alt}}" angle=135 relative-to="workspace-view" in="oklch shorter hue"
+        inactive-color "{{bg0}}00"
+        urgent-color "{{error}}"
+    }
+
+    border {
+        off
+    }
+
+    // No shadows on tiled windows (floating windows get one in the rules below).
+    shadow {
+        off
+    }
+
+    tab-indicator {
+        hide-when-single-tab
+        place-within-column
+        gap 6
+        width 4
+        corner-radius 4
+        active-color "{{accent}}"
+        inactive-color "{{border_strong}}"
+        urgent-color "{{error}}"
+    }
+
+    insert-hint {
+        color "{{accent}}33"
+    }
+}
+
+overview {
+    zoom 0.5
+    backdrop-color "{{bg0}}"
+    workspace-shadow {
+        softness 48
+        spread 8
+        offset x=0 y=16
+        color "#00000080"
+    }
+}
+
+// Dual-Kawase blur for surfaces that ask for it (foot blur=yes) or get it from a rule.
+// xray (default) blurs the wallpaper once and reuses it: practically free on battery.
+blur {
+    passes 3
+    offset 4.0
+    noise 0.02
+    saturation 1.2
+}
+
+cursor {
+    xcursor-theme "{{cursor_theme}}"
+    xcursor-size {{cursor_size}}
+    hide-when-typing
+}
+
+// Every window: rounded {{radius_window}} px, clipped.
+window-rule {
+    geometry-corner-radius {{radius_window}}
+    clip-to-geometry true
+    draw-border-with-background false
+}
+
+// Floating windows lift off the canvas.
+window-rule {
+    match is-floating=true
+    shadow {
+        on
+        softness 32
+        spread 0
+        offset x=0 y=12
+        color "#0000008C"
+        inactive-color "#00000059"
+    }
+}
+
+// Screen-share cue: the ring turns red on a window that is being cast.
+window-rule {
+    match is-window-cast-target=true
+    focus-ring {
+        // a gradient, so it reliably overrides the layout gradient
+        active-gradient from="{{error}}" to="{{error}}" angle=0
+        inactive-color "{{error}}80"
+    }
+}
+
+// Glass only on the shell chrome, never on content.
+layer-rule {
+    match namespace="^waybar$"
+    geometry-corner-radius {{radius_bar}}
+    background-effect {
+        blur true
+    }
+}
+
+layer-rule {
+    match namespace="^launcher$"
+    geometry-corner-radius {{radius_launcher}}
+    shadow {
+        on
+        softness 40
+        spread 0
+        offset x=0 y=16
+        color "#00000099"
+    }
+    background-effect {
+        blur true
+    }
+}
+
+// Requires swaync "layer-shell-cover-screen": false (otherwise the surface is full-screen).
+layer-rule {
+    match namespace="^swaync-control-center$"
+    geometry-corner-radius {{radius_panel}}
+    background-effect {
+        blur true
+    }
+}
+
+// Motion: critically damped springs for space, short eased fades for open/close.
+animations {
+    workspace-switch {
+        spring damping-ratio=1.0 stiffness=900 epsilon=0.0001
+    }
+    horizontal-view-movement {
+        spring damping-ratio=1.0 stiffness=800 epsilon=0.0001
+    }
+    window-movement {
+        spring damping-ratio=1.0 stiffness=800 epsilon=0.0001
+    }
+    window-resize {
+        spring damping-ratio=1.0 stiffness=850 epsilon=0.0001
+    }
+    window-open {
+        duration-ms 200
+        curve "cubic-bezier" 0.05 0.7 0.1 1.0
+    }
+    window-close {
+        duration-ms 120
+        curve "ease-out-quad"
+    }
+    overview-open-close {
+        spring damping-ratio=1.0 stiffness=700 epsilon=0.0001
+    }
+    config-notification-open-close {
+        spring damping-ratio=0.8 stiffness=800 epsilon=0.001
+    }
+    exit-confirmation-open-close {
+        spring damping-ratio=0.8 stiffness=600 epsilon=0.01
+    }
+    screenshot-ui-open {
+        duration-ms 180
+        curve "ease-out-quad"
+    }
+}

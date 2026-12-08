@@ -1,0 +1,57 @@
+/* Nocturne colours for GTK 3 on top of the adw-gtk3-dark theme.
+ * GENERATED from asahi/theme/templates/look/.config/gtk-3.0/gtk.css.tmpl by
+ * asahi/scripts/render-theme. Edit the template or theme/nocturne.toml instead.
+ *
+ * adw-gtk3 reads libadwaita's named colours, so overriding them here recolours
+ * Thunar, pavucontrol (GTK3 builds), waybar's base theme and Firefox's
+ * "System theme" toolbar. Status fills are light pastels, so their *_fg_color
+ * is the darkest background (bg0), not white (contrast >= 7.9:1).
+ */
+
+/* accent */
+@define-color accent_color             {{accent}};
+@define-color accent_bg_color          {{accent}};
+@define-color accent_fg_color          {{accent_fg}};
+
+/* surfaces */
+@define-color window_bg_color          {{bg2}};
+@define-color window_fg_color          {{text}};
+@define-color view_bg_color            {{bg1}};
+@define-color view_fg_color            {{text}};
+@define-color headerbar_bg_color       {{bg3}};
+@define-color headerbar_fg_color       {{text}};
+@define-color headerbar_backdrop_color {{bg2}};
+@define-color headerbar_border_color   rgba({{text.rgb}}, 0.06);
+@define-color sidebar_bg_color         {{bg3}};
+@define-color sidebar_fg_color         {{text}};
+@define-color sidebar_backdrop_color   {{bg2}};
+@define-color sidebar_border_color     {{border}};
+@define-color card_bg_color            {{surface}};
+@define-color card_fg_color            {{text}};
+@define-color popover_bg_color         {{surface}};
+@define-color popover_fg_color         {{text}};
+@define-color dialog_bg_color          {{surface}};
+@define-color dialog_fg_color          {{text}};
+@define-color thumbnail_bg_color       {{overlay}};
+@define-color thumbnail_fg_color       {{text}};
+
+/* status */
+@define-color success_color            {{success}};
+@define-color success_bg_color         {{success}};
+@define-color success_fg_color         {{bg0}};
+@define-color warning_color            {{warn}};
+@define-color warning_bg_color         {{warn}};
+@define-color warning_fg_color         {{bg0}};
+@define-color error_color              {{error}};
+@define-color error_bg_color           {{error}};
+@define-color error_fg_color           {{bg0}};
+@define-color destructive_color        {{error}};
+@define-color destructive_bg_color     {{error}};
+@define-color destructive_fg_color     {{bg0}};
+
+/* text selection: the same muted violet as the terminal and the launcher
+ * (user CSS outranks the theme by priority, so a bare selector is enough) */
+selection {
+  background-color: {{selection}};
+  color: {{text}};
+}

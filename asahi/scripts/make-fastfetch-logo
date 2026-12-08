@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Render the fastfetch sixel logo for the current terminal cell size.
+
+The logo is a pre-rendered raw sixel (the owner's final choice in the Void repo, commits
+f7f634d..3039c91: raw sixel, transparent background, height a multiple of 6 so there is no
+bottom band). Sixel pixels are device pixels, so the file must be rebuilt when the cell size
+changes (font, size or output scale). On the MacBook (foot, Geist Mono 13, scale 1.75) a cell
+is 18x40 px; query yours with:  printf '\\e[16t'  (reply: ESC[6;<h>;<w>t).
+
+  make-fastfetch-logo [--cell 18x40] [--rows 16] [--src JPG] [--out SIXEL]
+
+Prints the number of columns to put into fastfetch's logo.width. Stdlib + GdkPixbuf (PyGObject)
+only: img2sixel from libsixel 1.10.5 produces empty output on this machine.
+"""
+import argparse
+import math
+import pathlib
+import sys
+
+import gi
+
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf  # noqa: E402
+
+ASSETS = pathlib.Path(__file__).resolve().parent.parent / "stow/cli/.config/fastfetch/assets"
+p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+p.add_argument("--cell", default="18x40", help="cell size WxH in device pixels (default 18x40)")
+p.add_argument("--rows", type=int, default=16, help="logo height in text rows (default 16)")
+p.add_argument("--src", default=str(ASSETS / "selected-anime-girl-fastfetch.jpg"))
+p.add_argument("--out", default=str(ASSETS / "selected-anime-girl-fastfetch.sixel"))
+p.add_argument("--colors", type=int, default=256)
+a = p.parse_args()
+
+cw, ch = (int(v) for v in a.cell.lower().split("x"))
+src = GdkPixbuf.Pixbuf.new_from_file(a.src)
+H = (a.rows * ch) // 6 * 6                      # multiple of 6: no partial last sixel band
+W = round(H * src.get_width() / src.get_height())
+cols = math.ceil(W / cw)
+pb = src.scale_simple(W, H, GdkPixbuf.InterpType.HYPER)
+n, stride, raw = pb.get_n_channels(), pb.get_rowstride(), pb.get_pixels()
+px = [[(raw[y * stride + x * n], raw[y * stride + x * n + 1], raw[y * stride + x * n + 2])
+       for x in range(W)] for y in range(H)]
+
+# --- palette: median cut on every 3rd pixel -------------------------------------------------
+sample = [px[y][x] for y in range(0, H, 3) for x in range(0, W, 3)]
+boxes = [sample]
+while len(boxes) < a.colors:
+    boxes.sort(key=lambda b: max(max(c[i] for c in b) - min(c[i] for c in b) for i in range(3)) if len(b) > 1 else -1)
+    b = boxes.pop()
+    if len(b) < 2:
+        boxes.append(b)
+        break
+    ch_i = max(range(3), key=lambda i: max(c[i] for c in b) - min(c[i] for c in b))
+    b.sort(key=lambda c: c[ch_i])
+    m = len(b) // 2
+    boxes += [b[:m], b[m:]]
+pal = [tuple(sum(c[i] for c in b) // len(b) for i in range(3)) for b in boxes if b]
+
+cache: dict[tuple[int, int, int], int] = {}
+def nearest(r: int, g: int, b: int) -> int:
+    k = (r >> 2, g >> 2, b >> 2)
+    if k not in cache:
+        cache[k] = min(range(len(pal)), key=lambda i: (pal[i][0] - r) ** 2 + (pal[i][1] - g) ** 2 + (pal[i][2] - b) ** 2)
+    return cache[k]
+
+# --- Floyd–Steinberg dithering -----------------------------------------------------------------
+err = [[[0.0, 0.0, 0.0] for _ in range(W + 2)] for _ in range(2)]
+idx = [[0] * W for _ in range(H)]
+for y in range(H):
+    cur, nxt = err[y % 2], err[(y + 1) % 2]
+    for e in nxt:
+        e[0] = e[1] = e[2] = 0.0
+    for x in range(W):
+        r, g, b = (min(255, max(0, int(px[y][x][i] + cur[x + 1][i]))) for i in range(3))
+        i = nearest(r, g, b)
+        idx[y][x] = i
+        pr, pg, pb_ = pal[i]
+        for j, d in enumerate((r - pr, g - pg, b - pb_)):
+            cur[x + 2][j] += d * 7 / 16
+            nxt[x][j] += d * 3 / 16
+            nxt[x + 1][j] += d * 5 / 16
+            nxt[x + 2][j] += d * 1 / 16
+
+# --- sixel encoding (P2=1: unset pixels stay transparent, as in the owner's file) ----------
+out = ['\x1bP0;1;0q"1;1;%d;%d' % (W, H)]
+out += ["#%d;2;%d;%d;%d" % (i, *(round(v * 100 / 255) for v in c)) for i, c in enumerate(pal)]
+for y0 in range(0, H, 6):
+    band = idx[y0:y0 + 6]
+    used = sorted({i for row in band for i in row})
+    parts = []
+    for c in used:
+        chars = []
+        for x in range(W):
+            bits = 0
+            for k, row in enumerate(band):
+                if row[x] == c:
+                    bits |= 1 << k
+            chars.append(chr(63 + bits))
+        s, j = [], 0
+        while j < W:                              # run-length encode
+            k = j
+            while k < W and chars[k] == chars[j]:
+                k += 1
+            run = k - j
+            s.append(f"!{run}{chars[j]}" if run > 3 else chars[j] * run)
+            j = k
+        parts.append(f"#{c}" + "".join(s))
+    out.append("$".join(parts) + "-")
+out.append("\x1b\\")
+pathlib.Path(a.out).write_text("".join(out))
+print(f"make-fastfetch-logo: {a.out}: {W}x{H} px, {len(pal)} colours -> logo width {cols} cols x {a.rows} rows")

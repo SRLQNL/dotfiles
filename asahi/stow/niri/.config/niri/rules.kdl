@@ -1,0 +1,40 @@
+// Window and layer rules (functional). Visual rules (radii, blur, shadows) are in theme.kdl.
+
+// Floating utility windows (dotfiles: pavucontrol, blueman).
+window-rule {
+    match app-id=r#"pavucontrol"#
+    match app-id=r#"blueman-manager"#
+    match app-id=r#"^nm-connection-editor$"#
+    open-floating true
+}
+
+// Polkit password dialogs have no parent window; float them.
+window-rule {
+    match app-id=r#"polkit-gnome-authentication-agent-1"#
+    open-floating true
+}
+
+// Happ (VPN GUI, min size ~1000x640): floating so it never forces a full-width column.
+window-rule {
+    match app-id=r#"^[Hh]app$"#
+    open-floating true
+}
+
+// Firefox picture-in-picture.
+window-rule {
+    match app-id=r#"firefox$"# title="^Picture-in-Picture$"
+    open-floating true
+}
+
+// Telegram media viewer: maximized tile (dotfiles; float-center-daemon also centres it).
+window-rule {
+    match app-id=r#"org\.telegram\.desktop"# title="Просмотр медиа"
+    open-floating false
+    default-column-width { proportion 1.0; }
+}
+
+// Keep notifications out of screen sharing.
+layer-rule {
+    match namespace="^swaync-notification-window$"
+    block-out-from "screencast"
+}

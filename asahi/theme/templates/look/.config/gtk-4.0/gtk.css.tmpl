@@ -1,0 +1,104 @@
+/* Nocturne colours for GTK 4 and libadwaita 1.10.
+ * GENERATED from asahi/theme/templates/look/.config/gtk-4.0/gtk.css.tmpl by
+ * asahi/scripts/render-theme. Edit the template or theme/nocturne.toml instead.
+ *
+ * Two layers, same values:
+ *   - @define-color: plain GTK 4 apps on the adw-gtk3-dark theme (and old libadwaita);
+ *   - :root CSS variables: libadwaita >= 1.6 ignores gtk-theme-name and reads only these.
+ * Status fills are light pastels, so their *-fg colour is bg0, not white (>= 7.9:1).
+ */
+
+/* accent */
+@define-color accent_color             {{accent}};
+@define-color accent_bg_color          {{accent}};
+@define-color accent_fg_color          {{accent_fg}};
+
+/* surfaces */
+@define-color window_bg_color          {{bg2}};
+@define-color window_fg_color          {{text}};
+@define-color view_bg_color            {{bg1}};
+@define-color view_fg_color            {{text}};
+@define-color headerbar_bg_color       {{bg3}};
+@define-color headerbar_fg_color       {{text}};
+@define-color headerbar_backdrop_color {{bg2}};
+@define-color headerbar_border_color   rgba({{text.rgb}}, 0.06);
+@define-color sidebar_bg_color         {{bg3}};
+@define-color sidebar_fg_color         {{text}};
+@define-color sidebar_backdrop_color   {{bg2}};
+@define-color sidebar_border_color     {{border}};
+@define-color secondary_sidebar_bg_color       {{bg2}};
+@define-color secondary_sidebar_fg_color       {{text}};
+@define-color secondary_sidebar_backdrop_color {{bg2}};
+@define-color secondary_sidebar_border_color   {{border}};
+@define-color card_bg_color            {{surface}};
+@define-color card_fg_color            {{text}};
+@define-color popover_bg_color         {{surface}};
+@define-color popover_fg_color         {{text}};
+@define-color dialog_bg_color          {{surface}};
+@define-color dialog_fg_color          {{text}};
+@define-color thumbnail_bg_color       {{overlay}};
+@define-color thumbnail_fg_color       {{text}};
+
+/* status */
+@define-color success_color            {{success}};
+@define-color success_bg_color         {{success}};
+@define-color success_fg_color         {{bg0}};
+@define-color warning_color            {{warn}};
+@define-color warning_bg_color         {{warn}};
+@define-color warning_fg_color         {{bg0}};
+@define-color error_color              {{error}};
+@define-color error_bg_color           {{error}};
+@define-color error_fg_color           {{bg0}};
+@define-color destructive_color        {{error}};
+@define-color destructive_bg_color     {{error}};
+@define-color destructive_fg_color     {{bg0}};
+
+:root {
+  --accent-color: {{accent}};
+  --accent-bg-color: {{accent}};
+  --accent-fg-color: {{accent_fg}};
+
+  --window-bg-color: {{bg2}};
+  --window-fg-color: {{text}};
+  --view-bg-color: {{bg1}};
+  --view-fg-color: {{text}};
+  --headerbar-bg-color: {{bg3}};
+  --headerbar-fg-color: {{text}};
+  --headerbar-backdrop-color: {{bg2}};
+  --headerbar-border-color: rgba({{text.rgb}}, 0.06);
+  --sidebar-bg-color: {{bg3}};
+  --sidebar-fg-color: {{text}};
+  --sidebar-backdrop-color: {{bg2}};
+  --sidebar-border-color: {{border}};
+  --secondary-sidebar-bg-color: {{bg2}};
+  --secondary-sidebar-fg-color: {{text}};
+  --secondary-sidebar-backdrop-color: {{bg2}};
+  --secondary-sidebar-border-color: {{border}};
+  --card-bg-color: {{surface}};
+  --card-fg-color: {{text}};
+  --popover-bg-color: {{surface}};
+  --popover-fg-color: {{text}};
+  --dialog-bg-color: {{surface}};
+  --dialog-fg-color: {{text}};
+  --thumbnail-bg-color: {{overlay}};
+  --thumbnail-fg-color: {{text}};
+
+  --success-color: {{success}};
+  --success-bg-color: {{success}};
+  --success-fg-color: {{bg0}};
+  --warning-color: {{warn}};
+  --warning-bg-color: {{warn}};
+  --warning-fg-color: {{bg0}};
+  --error-color: {{error}};
+  --error-bg-color: {{error}};
+  --error-fg-color: {{bg0}};
+  --destructive-color: {{error}};
+  --destructive-bg-color: {{error}};
+  --destructive-fg-color: {{bg0}};
+}
+
+/* text selection: the same muted violet as the terminal and the launcher */
+selection {
+  background-color: {{selection}};
+  color: {{text}};
+}
