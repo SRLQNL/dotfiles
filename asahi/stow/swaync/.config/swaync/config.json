@@ -41,7 +41,10 @@
   ],
   "widget-config": {
     "mpris": {
-      "blacklist": [],
+      "blacklist": [
+        "^firefox",
+        "^playerctld$"
+      ],
       "autohide": true,
       "show-album-art": "when-available",
       "loop-carousel": false

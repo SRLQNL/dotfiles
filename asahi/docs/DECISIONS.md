@@ -64,7 +64,7 @@
 ## D14. Happ — нативно в Wayland только через собственный `.desktop`
 - **Почему.** У встроенного Qt 6.11 есть плагин wayland. Под Xwayland при масштабе 1.75 Happ мылится. Глобальный `QT_QPA_PLATFORM` не задаётся, чтобы не рисковать другими Qt-программами.
 - **Что не тронуто.** Настройки Happ и `happd`.
-- **Этап G (QA-04).** Вживую Happ всё равно был на xcb: он сам выставляет `QT_QPA_PLATFORM`. Добавлен аргумент `-platform "wayland;xcb"`, который сильнее переменной; при сбое Qt вернётся к X11. Проверить после выхода из Happ через трей и запуска из лаунчера: `grep -c libqwayland /proc/$(pgrep -x Happ)/maps` > 0.
+- **Этап G (QA-04).** Вживую Happ всё равно был на xcb: он сам выставляет `QT_QPA_PLATFORM`. Добавлен аргумент `-platform "wayland;xcb"`, который сильнее переменной; при сбое Qt вернётся к X11. Проверено владельцем 2026-12-10 после перезапуска из лаунчера: `grep -c libqwayland /proc/$(pgrep -x Happ)/maps` → 6.
 - **Откат.** Удалить `~/.local/share/applications/Happ.desktop`.
 
 ## D15. Шрифты Geist / Geist Mono, иконки Papirus (фиолетовые папки), курсор phinger
