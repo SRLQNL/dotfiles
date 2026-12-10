@@ -65,3 +65,5 @@ hosts/desktop-srl/scripts/ru-vps-restore.sh
 **/hosts.yml
 # research reports from Stage A: local only (they describe the live machine in detail)
 asahi/docs/research/
+# Stage G raw agent reports and measurements: local only (live-machine detail)
+asahi/docs/stage-g/raw/

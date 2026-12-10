@@ -33,7 +33,9 @@ MacBook Pro 13″ M1 2020 (J293), Arch Linux ARM + Asahi ALARM, BTRFS (`@`, `@ho
 
 | Роль | Компонент | Конфиг (пакет stow) |
 |---|---|---|
-| Композитор | niri 26.04 | `niri/.config/niri/{config,hardware,theme,binds,rules}.kdl` |
+| Композитор | niri 26.04; главный поток на P-ядрах (uclamp, D29) | `niri/.config/niri/{config,hardware,theme,binds,rules}.kdl`; `session/.config/systemd/user/niri.service.d/50-uclamp.conf` |
+| Трекпад | libinput 1.32 + hwdb fuzz 1 (D27), профили (D28) | `system/udev/hwdb.d/61-asahi-trackpad.hwdb`; `niri/.config/niri/trackpad-profiles/*.kdl` + `scripts/tp-profile` (активный — симлинк `~/.config/niri/trackpad.kdl`, не в git) |
+| Индикатор уровня (OSD) | swaync + `osd.sh` | `niri/.config/niri/scripts/osd.sh`; `notification-visibility` в `swaync/config.json` |
 | Панель | waybar 0.16 | `waybar/.config/waybar/{config.jsonc,style.css}` |
 | Лаунчер, меню, буфер | fuzzel 1.15 + скрипты | `fuzzel/…/fuzzel.ini`, `menus/…/scripts/{fuzzel-menu,power-menu}.sh`, `clip-thumb` (миниатюры 256 px) |
 | Уведомления | swaync 0.12 (mako удалён) | `swaync/.config/swaync/{config.json,style.css}` |
@@ -57,7 +59,8 @@ MacBook Pro 13″ M1 2020 (J293), Arch Linux ARM + Asahi ALARM, BTRFS (`@`, `@ho
 | Qt | только Happ: нативный Wayland через `.desktop` | `apps/.local/share/applications/Happ.desktop` |
 | Шрифты | Geist / Geist Mono, Symbols Nerd Font, Noto (эмодзи, CJK) | `look/.config/fontconfig/fonts.conf` |
 | Иконки и курсор | Papirus-Dark-Violet (своя тема поверх Papirus), phinger-cursors-light 24 | `scripts/make-icon-theme`, `look/.icons/default` |
-| Touch Bar | tiny-dfr 0.3.7 | `system/tiny-dfr/config.toml` → `/etc/tiny-dfr/` |
+| Touch Bar | tiny-dfr 0.3.7, медиа-слой с группами (D30) | `system/tiny-dfr/config.toml` → `/etc/tiny-dfr/` (проверка каждой кнопки в `system-apply`) |
+| Офис | LibreOffice (fresh, GTK3), проверка орфографии RU/EN | — |
 | Обои | awww + выбор в fuzzel, состояние в `~/.local/state/niri/` (`current-wallpaper` — ссылка для hyprlock) | `scripts/{set,load}_wallpaper.sh` |
 | Swap | zram (zstd, ½ ОЗУ) | `system/systemd/zram-generator.conf` |
 | Локаль | `LANG=en_US.UTF-8`, раскладки us/ru, английские XDG-папки | `apps/.config/user-dirs.*` |
@@ -74,8 +77,10 @@ asahi/
   packages/            списки пакетов (repo, AUR, vendor, удалённые)
   scripts/             apply · check · system-apply · render-theme · gen-wallpaper ·
                        make-icon-theme · gsettings-apply · make-fastfetch-logo · measure.sh ·
-                       tests/ · git-hooks/secret-scan (pre-commit + pre-push)
-  docs/                эта документация; research/ (отчёты этапа A) — только локально, не в git
+                       tests/ · git-hooks/secret-scan (pre-commit + pre-push) ·
+                       diag/ (trackpad-probe, frame-probe, perf-probe, sched-ab.sh — замеры этапа G)
+  docs/                эта документация; stage-g/ — выводы этапа G;
+                       research/ и stage-g/raw/ (сырые отчёты) — только локально, не в git
 ```
 
 ## Потоки
@@ -92,9 +97,11 @@ loginctl lock-session / before-sleep → swayidle → lock.sh → hyprlock (ext-
 
 **Раскладка.** Globe/Fn → niri `switch-layout next` → waybar `niri/language` показывает EN/RU.
 
-**Яркость.** Клавиши Touch Bar → niri → `brightnessctl -d apple-panel-bl` → logind `SetBrightness`. Затем:
+**Яркость, громкость, подсветка, микрофон.** Клавиши Touch Bar → niri → `osd.sh` → `brightnessctl -d apple-panel-bl` (logind `SetBrightness`) / `wpctl` → всплывающее окно swaync с уровнем. Затем:
 - tiny-dfr подстраивает яркость Touch Bar под экран;
-- waybar `backlight` показывает уровень.
+- waybar `backlight` и `pulseaudio` показывают уровень.
+
+**Трекпад.** `tp-profile` (или Mod+Alt+T) → симлинк `~/.config/niri/trackpad.kdl` → niri перечитывает конфиг сам.
 
 **Буфер обмена.**
 ```
@@ -108,4 +115,5 @@ Mod+V → fuzzel-menu.sh clipboard (превью из ~/.cache/cliphist/thumbnai
 - Демоны лёгкие, без опроса по таймерам. Часы обновляются раз в минуту, cava убрана.
 - Blur в режиме xray: размытые обои считаются один раз.
 - Не используются: tlp, auto-cpufreq, смена governor. На Asahi это вредно, cpufreq по умолчанию правильный.
+- Единственная подсказка планировщику — uclamp.min 512 на главном потоке niri (D29): отзывчивость под прерывистой нагрузкой, ≈ +0,2 Вт в простое. Замеры — `docs/stage-g/PERFORMANCE.md`.
 - До и после замеряет `scripts/measure.sh`. Результаты — в `docs/TESTING.md`.

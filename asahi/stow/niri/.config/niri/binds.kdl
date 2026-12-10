@@ -19,12 +19,15 @@ binds {
     Mod+Shift+N repeat=false hotkey-overlay-title="Network / VPN menu" { spawn-sh "~/.config/niri/scripts/net-control.sh"; }
 
     // ---- Audio / media (Touch Bar media layer) ----
-    // +5% up (capped at 100%) / -10% down, exactly as in the dotfiles.
-    XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"; }
-    XF86AudioLowerVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%-"; }
-    XF86AudioMute        allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
-    XF86AudioMicMute     allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
+    // ±5 % (owner's choice in Stage G; was +5/-10 from Void), capped at 100 %. osd.sh does the
+    // change, then shows one replaceable swaync popup with a level bar (also in fullscreen).
+    XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "~/.config/niri/scripts/osd.sh volume up"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn-sh "~/.config/niri/scripts/osd.sh volume down"; }
+    XF86AudioMute        allow-when-locked=true { spawn-sh "~/.config/niri/scripts/osd.sh volume mute"; }
+    XF86AudioMicMute     allow-when-locked=true { spawn-sh "~/.config/niri/scripts/osd.sh mic mute"; }
     XF86AudioPlay        allow-when-locked=true { spawn-sh "playerctl play-pause"; }
+    // Shift+play/pause and some Bluetooth headsets send Pause.
+    XF86AudioPause       allow-when-locked=true { spawn-sh "playerctl pause"; }
     XF86AudioStop        allow-when-locked=true { spawn-sh "playerctl stop"; }
     XF86AudioPrev        allow-when-locked=true { spawn-sh "playerctl previous"; }
     XF86AudioNext        allow-when-locked=true { spawn-sh "playerctl next"; }
@@ -146,12 +149,12 @@ binds {
     Mod+Space { switch-focus-between-floating-and-tiling; }
 
     // ---- Screenshots (no Print key on the MacBook; Print kept for external keyboards) ----
-    Mod+S       hotkey-overlay-title="Screenshot: area" { screenshot; }
-    Mod+Shift+S hotkey-overlay-title="Screenshot: screen" { screenshot-screen; }
-    Mod+Ctrl+S  hotkey-overlay-title="Screenshot: window" { screenshot-window; }
-    Print      { screenshot; }
-    Ctrl+Print { screenshot-screen; }
-    Alt+Print  { screenshot-window; }
+    Mod+S       repeat=false hotkey-overlay-title="Screenshot: area" { screenshot; }
+    Mod+Shift+S repeat=false hotkey-overlay-title="Screenshot: screen" { screenshot-screen; }
+    Mod+Ctrl+S  repeat=false hotkey-overlay-title="Screenshot: window" { screenshot-window; }
+    Print      repeat=false { screenshot; }
+    Ctrl+Print repeat=false { screenshot-screen; }
+    Alt+Print  repeat=false { screenshot-window; }
 
     // ---- Session ----
     Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }

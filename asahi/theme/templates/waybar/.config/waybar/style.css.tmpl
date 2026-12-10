@@ -72,6 +72,7 @@ window#waybar {
 #bluetooth:hover,
 #pulseaudio:hover,
 #backlight:hover,
+#battery:hover,
 #custom-notification:hover,
 #custom-power:hover {
     background-color: alpha(@overlay, 0.9);
@@ -80,14 +81,21 @@ window#waybar {
 /* ── Workspaces: numbered pills ───────────────────────────────────────── */
 #workspaces { padding: 0; }
 
+/* The digit is a label packed at the start of a box inside the button (waybar
+ * niri/workspace.cpp), so a button min-width only added empty space to its right.
+ * The width now comes from the label, whose text is centred (xalign 0.5). The pills
+ * keep their old size: label 22 / 32 px + 2 × 6 px padding = 34 / 44 px.
+ * min-width 0 drops the GTK theme's 16 px button minimum. */
 #workspaces button {
-    min-width: 22px;
+    min-width: 0;
     padding: 0 6px;
     margin: 0 2px;
     border-radius: 999px;
     background: transparent;
     color: @muted;
 }
+
+#workspaces button label { min-width: 22px; }
 
 #workspaces button:not(.empty) { color: @text2; }
 
@@ -98,9 +106,10 @@ window#waybar {
 
 #workspaces button.urgent { color: @accent_alt; }
 
+#workspaces button.active label { min-width: 32px; }
+
 #workspaces button.active,
 #workspaces button.active:hover {
-    min-width: 32px;
     background: @accent;
     color: @accent_fg;
     font-weight: 600;
@@ -112,6 +121,17 @@ window#waybar {
 #window { color: @text2; }
 
 /* ── Tray ─────────────────────────────────────────────────────────────── */
+/* Each icon is its own click target, so each gets the hover chip. Spacing comes from
+ * the 4 px item padding (config "spacing": 0): 8 px between icons, 8 px at the ends. */
+#tray { padding: 0 4px; }
+
+#tray > widget {
+    padding: 0 4px;
+    border-radius: {{radius_control}}px;
+}
+
+#tray > widget:hover { background-color: alpha(@overlay, 0.9); }
+
 #tray > .passive { -gtk-icon-effect: dim; }
 #tray > .needs-attention {
     -gtk-icon-effect: highlight;
@@ -168,15 +188,22 @@ tooltip label {
     padding: 2px 4px;
 }
 
+/* Tray menus: same radius as tooltips. The popup window itself is transparent
+ * (adw-gtk3 ".background.popup"), so only the rounded menu shows. Items are inset by
+ * 4 px with radius_control − 4 so a hovered first/last item stays inside the corners. */
 menu {
     background-color: @surface;
     color: @text;
     border: 1px solid @hairline_pop;
-    padding: 4px 0;
+    border-radius: {{radius_control}}px;
+    padding: 4px;
 }
 
+.csd.popup decoration { border-radius: {{radius_control}}px; }
+
 menuitem {
-    padding: 6px 12px;
+    padding: 6px 8px;
+    border-radius: 4px;
 }
 
 menuitem:hover {

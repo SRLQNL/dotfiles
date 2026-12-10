@@ -1,9 +1,14 @@
 [Desktop Entry]
 # Override of /usr/share/applications/Happ.desktop: run Happ's bundled Qt natively on
 # Wayland (sharp at scale 1.75, no Xwayland). Delete this file to return to X11.
+# Happ sets QT_QPA_PLATFORM itself at start-up, so the environment variable alone did not
+# work (stage G, QA-04: libqxcb loaded). Qt's -platform argument wins over the variable;
+# "wayland;xcb" falls back to X11 if the Wayland plugin cannot start. Happ is a single
+# instance app: the change applies only after quitting Happ (tray → Quit) and starting it
+# again from the launcher. Happ's own settings are not touched (D14, D18).
 Type=Application
 Name=Happ
-Exec=env QT_QPA_PLATFORM=wayland /opt/happ/bin/Happ %f
+Exec=env QT_QPA_PLATFORM=wayland /opt/happ/bin/Happ -platform "wayland;xcb" %f
 Icon=happ
 MimeType=application/x-happ;
 Categories=Network;

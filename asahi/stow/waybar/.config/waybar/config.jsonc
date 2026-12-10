@@ -37,6 +37,7 @@
 
     // HH:MM only, so the bar redraws once a minute. Click: full date. Right click: month/year.
     // Scroll: move the calendar. Middle click: back to the current month.
+    // iso8601: weeks start on Monday (the en_US locale alone would start them on Sunday).
     "clock": {
         "interval": 60,
         "format": "{:%H:%M}",
@@ -46,6 +47,7 @@
         "calendar": {
             "mode": "month",
             "mode-mon-col": 3,
+            "iso8601": true,
             "on-scroll": 1,
             "format": {
                 "months": "<span color='#ECEAF6'><b>{}</b></span>",
@@ -64,12 +66,14 @@
 
     // Built-in MPRIS (replaces cider.sh). Defaults: click = play/pause, right click = next.
     // Firefox is ignored so browser video (YouTube etc.) does not take over the bar.
+    // Paused shows a play triangle (muted colour, style.css), not a pause sign that reads
+    // like "click to pause".
     "mpris": {
         "format": "{status_icon}  {dynamic}",
         "format-stopped": "",
         "status-icons": {
             "playing": "󰎆",
-            "paused": "󰏤",
+            "paused": "󰐊",
             "stopped": "󰓛"
         },
         "dynamic-order": ["artist", "title"],
@@ -91,13 +95,17 @@
         }
     },
 
-    // nm-applet.service starts right after waybar, before any other tray app, so with
-    // reverse-direction it sits rightmost next to the language chip.
+    // nm-applet stays rightmost (next to the language chip) whatever starts first: "orders"
+    // sorts by the item's StatusNotifierItem Id, higher = further right, unlisted items = 0
+    // in registration order. No reverse-direction: in waybar 0.16 reorderBox() undoes it.
+    // spacing 0: the gaps are item padding in style.css (each icon has its own hover chip).
     "tray": {
         "icon-size": 16,
-        "spacing": 8,
+        "spacing": 0,
         "show-passive-items": true,
-        "reverse-direction": true
+        "orders": {
+            "nm-applet": 100
+        }
     },
 
     // Layout switching is the globe/Fn key in niri; this is a read-only indicator.
@@ -118,9 +126,13 @@
     },
 
     // Built-in scroll is replaced by wpctl: ±5 %, capped at 100 %.
+    // {format_source}: the microphone shows up only while it is muted (Touch Bar mic key,
+    // osd.sh mic mute); while it is live format-source is empty and nothing is added.
     "pulseaudio": {
-        "format": "{icon} {volume}%",
-        "format-muted": "󰝟",
+        "format": "{icon} {volume}%{format_source}",
+        "format-muted": "󰝟{format_source}",
+        "format-source": "",
+        "format-source-muted": "  󰍭",
         "format-icons": ["󰕿", "󰖀", "󰕾"],
         "tooltip-format": "{volume}% — {desc}",
         "on-click": "pavucontrol",
@@ -140,8 +152,8 @@
         "format-icons": ["󰃞", "󰃟", "󰃠"],
         "tooltip": false,
         "smooth-scrolling-threshold": 1,
-        "on-scroll-up": "brightnessctl -q -d apple-panel-bl -n 1 set 5%+",
-        "on-scroll-down": "brightnessctl -q -d apple-panel-bl -n 1 set 5%-"
+        "on-scroll-up": "brightnessctl -q -d apple-panel-bl --min-value=26 set 5%+",
+        "on-scroll-down": "brightnessctl -q -d apple-panel-bl --min-value=26 set 5%-"
     },
 
     "battery": {
@@ -156,7 +168,15 @@
         "format-charging": "󰂄 {capacity}%",
         "format-plugged": "󰚥 {capacity}%",
         "format-icons": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
-        "tooltip-format": "{timeTo}\n{power:.1f} W · health {health}%"
+        "tooltip-format": "{timeTo}\n{power:.1f} W · health {health}%",
+        // Fired once when the state is entered while discharging (waybar-battery(5) EVENTS).
+        // One replaceable popup (synchronous hint), so "critical" replaces "low". The
+        // percentages repeat "states" above. UPower's own action at 2 % needs upowerd
+        // running: session package, upower-activate.service.
+        "events": {
+            "on-discharging-warning": "notify-send -a Battery -u normal -i battery-low -h string:x-canonical-private-synchronous:battery 'Battery low' '20 % or less left. Plug in the charger.'",
+            "on-discharging-critical": "notify-send -a Battery -u critical -i battery-caution -h string:x-canonical-private-synchronous:battery 'Battery critical' '10 % or less left. Plug in the charger now.'"
+        }
     },
 
     // swaync bell: click toggles the panel, right click toggles Do Not Disturb.

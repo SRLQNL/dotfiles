@@ -1,0 +1,13 @@
+# MacBook Pro 13" M1 (J293) "Apple SPI Trackpad", bus 0x1c (SPI), 05ac:0341.
+# Installed by asahi/scripts/system-apply trackpad. Why: asahi/docs/stage-g/TRACKPAD.md.
+#
+# Fuzz 1 (0.01 mm) on the multitouch position axes. libinput's 90-libinput-fuzz-override.rules
+# moves it into LIBINPUT_FUZZ_35/36 and resets the kernel fuzz to 0, so the kernel filters
+# nothing. libinput 1.32 then runs its touchpad hysteresis with a 1-unit margin from the first
+# touch and never starts the wobble detector. Without this, the detector fired 48 ms into the
+# first touch and switched on a 0.25 mm dead zone for the rest of the session: 57-81 % of
+# motion below 5 mm/s and 57-67 % of slow two-finger scrolling were swallowed.
+# The keyboard shares the ids; it has no ABS axes, so the override does nothing there.
+evdev:input:b001Cv05ACp0341*
+ EVDEV_ABS_35=:::1
+ EVDEV_ABS_36=:::1

@@ -1,7 +1,11 @@
-# /etc/tiny-dfr/config.toml — Touch Bar (tiny-dfr 0.3.x). Installed by asahi/scripts/system-apply.
-# Overrides only these keys; everything else (incl. both key layers) comes from
-# /usr/share/tiny-dfr/config.toml. tiny-dfr panics on unknown types, so keep values as below.
-# OLED protection: tiny-dfr's built-in dim (30 s) / off (60 s) / off-with-lid stay untouched.
+# /etc/tiny-dfr/config.toml — Touch Bar (tiny-dfr 0.3.7). Installed by asahi/scripts/system-apply.
+# Keys not listed here come from /usr/share/tiny-dfr/config.toml. A layer array given here
+# REPLACES the shipped one completely (0.3.7 does not merge arrays). PrimaryLayerKeys (F1-F12)
+# is not overridden.
+# Careful: an invalid Action name or value type makes tiny-dfr 0.3.7 silently ignore this WHOLE
+# file (OLED protections included), and a missing icon or an empty layer makes it panic with a
+# static image on the OLED. system-apply checks every button against the shipped config first.
+# The built-in dim (30 s) / off (60 s) / off-with-lid cannot be disabled and stay on.
 
 # Media keys (brightness, volume, play) without Fn; Fn shows F1–F12. The globe/Fn key also
 # switches EN/RU in niri, so the layer you need most should not require holding Fn.
@@ -19,3 +23,24 @@ FontTemplate = "Geist:medium"
 # Follow the main screen's brightness, capped a bit below the default 128 (0–255).
 AdaptiveBrightness = true
 ActiveBrightness = 112
+
+# Default layer, grouped like macOS (owner's choice, Stage G): screen and keyboard light |
+# media | volume | mic, search. The same 12 functions and key codes as the shipped layer;
+# { Stretch = 1 } alone is an empty gap. 15 slots: ~117 px per button.
+MediaLayerKeys = [
+    { Icon = "brightness_low",  Action = "BrightnessDown" },
+    { Icon = "brightness_high", Action = "BrightnessUp"   },
+    { Icon = "backlight_low",   Action = "IllumDown"      },
+    { Icon = "backlight_high",  Action = "IllumUp"        },
+    { Stretch = 1 },
+    { Icon = "fast_rewind",     Action = "PreviousSong"   },
+    { Icon = "play_pause",      Action = "PlayPause"      },
+    { Icon = "fast_forward",    Action = "NextSong"       },
+    { Stretch = 1 },
+    { Icon = "volume_off",      Action = "Mute"           },
+    { Icon = "volume_down",     Action = "VolumeDown"     },
+    { Icon = "volume_up",       Action = "VolumeUp"       },
+    { Stretch = 1 },
+    { Icon = "mic_off",         Action = "MicMute"        },
+    { Icon = "search",          Action = "Search"         }
+]

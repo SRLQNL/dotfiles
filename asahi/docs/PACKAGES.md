@@ -21,6 +21,7 @@
 | Терминал | zsh, starship, eza, bat, zoxide, fastfetch, btop, fd, ripgrep, stow |
 | Внешний вид | adw-gtk-theme, papirus-icon-theme, ttf-nerd-fonts-symbols(-mono), noto-fonts(-cjk,-emoji), Geist / Geist Mono (AUR), phinger-cursors (AUR) |
 | Asahi | rtkit (PipeWire получает приоритет realtime), wireless-regdb |
+| Этап G | libreoffice-fresh, libreoffice-fresh-ru, hunspell-ru, hunspell-en_us (по просьбе владельца); ttf-liberation, ttf-carlito, ttf-caladea (метрически совместимы с Arial/Times, Calibri, Cambria: документы Office не «разъезжаются»); libinput-tools (диагностика трекпада) |
 
 **Удалено:** mako — конфликтовал со swaync за `org.freedesktop.Notifications`.
 
@@ -49,6 +50,8 @@
 | gnome-keyring-daemon.socket, ssh-agent.socket | пакеты | секреты, SSH-агент |
 | waybar.service, swaync.service | пакеты | панель, уведомления |
 | nm-applet, polkit-gnome, cliphist, wl-clip-persist, awww, awww-restore, float-center, swayidle | `stow/session` | см. ARCHITECTURE |
+| niri.service (drop-in `50-uclamp.conf`) | `stow/session` | главный поток niri на P-ядрах (D29) |
+| upower-activate.service | `stow/session` | запускает UPower при входе: политика низкого заряда активна сразу, без root (этап G) |
 | localsearch-3 (+control, writeback) | **замаскированы** | индексатор GNOME без потребителя |
 
 ## Обновление системы

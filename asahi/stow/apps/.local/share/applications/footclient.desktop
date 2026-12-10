@@ -1,0 +1,8 @@
+[Desktop Entry]
+# Hides /usr/share/applications/footclient.desktop (package foot) from the launcher (stage G, QA-07).
+# A user entry replaces the packaged one whole; delete this file to show it again.
+Type=Application
+Name=Foot Client
+Exec=footclient
+Terminal=false
+NoDisplay=true

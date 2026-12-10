@@ -33,6 +33,14 @@ window-rule {
     default-column-width { proportion 1.0; }
 }
 
+// foot has no kinetic scrolling (GTK, Firefox and Qt coast after a flick; foot stops dead), so
+// the trackpad profile's low scroll-factor (precise: 0.4) made its scrollback crawl. This rule
+// multiplies the profile's factor: 0.4 x 2.5 = 1.0 in foot only (owner's test, Stage G).
+window-rule {
+    match app-id=r#"^foot$"#
+    scroll-factor 2.5
+}
+
 // Keep notifications out of screen sharing.
 layer-rule {
     match namespace="^swaync-notification-window$"

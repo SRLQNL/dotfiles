@@ -41,6 +41,7 @@ sudo scripts/system-apply safe
 | [docs/TESTING.md](docs/TESTING.md) | Результаты проверок и замеры до и после |
 | [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | Ограничения Apple Silicon и Asahi |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | История изменений |
+| [docs/stage-g/](docs/stage-g/README.md) | Этап G: трекпад, отзывчивость, Touch Bar, реестр интерфейсных багов |
 | [AGENTS.md](AGENTS.md) | Правила для ИИ-агентов, которые правят этот каталог |
 | `docs/research/` | Отчёты исследования (этап A, на английском). Только на этой машине: в git не попадают, потому что подробно описывают её |
 

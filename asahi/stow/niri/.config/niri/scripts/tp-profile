@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# tp-profile — switch the trackpad profile of the running niri session, no restart needed.
+#
+#   tp-profile                 same as `list`
+#   tp-profile list            show the profiles, * marks the active one
+#   tp-profile set <name>      use trackpad-profiles/<name>.kdl (a number prefix may be left out: `mac`)
+#   tp-profile next            cycle baseline → mac → precise → fast (Mod+Alt+T); notifies
+#   tp-profile off             remove the link: the touchpad block in hardware.kdl applies again
+#
+# How: config.kdl has `include optional=true "trackpad.kdl"` right after hardware.kdl. This
+# script points ~/.config/niri/trackpad.kdl (a symlink, not in git) at a profile. niri notices
+# the change within ~0.5 s and re-applies the libinput settings; no re-login. The link is
+# swapped atomically, and only after `niri validate` passed on a copy of the config with the
+# new profile, so the running niri never sees a broken config.
+# niri replaces the whole `touchpad` section from an include, so profiles repeat every flag.
+# Background and the measured curves: asahi/docs/stage-g/TRACKPAD.md.
+set -euo pipefail
+
+niri_dir="${XDG_CONFIG_HOME:-$HOME/.config}/niri"
+profiles="$niri_dir/trackpad-profiles"
+link="$niri_dir/trackpad.kdl"
+cycle=(0-baseline 1-mac 2-precise 3-fast)
+
+die() { echo "tp-profile: $*" >&2; exit 1; }
+
+active() { [[ -L "$link" ]] && basename "$(readlink "$link")" .kdl || true; }
+
+describe() { sed -n '1s|^// trackpad profile: ||p' "$profiles/$1.kdl"; }
+
+resolve() { # resolve <name or name-without-number> -> full profile name
+    local n=$1 f
+    [[ "$n" =~ ^[A-Za-z0-9._-]+$ && "$n" != .* ]] || return 1
+    [[ -f "$profiles/$n.kdl" ]] && { printf '%s\n' "$n"; return 0; }
+    for f in "$profiles"/*-"$n".kdl; do
+        [[ -f "$f" ]] && { basename "$f" .kdl; return 0; }
+    done
+    return 1
+}
+
+swap_link() { # swap_link <target or empty>
+    local target=$1 tmp="$niri_dir/.trackpad.kdl.tmp.$$"
+    if [[ -z "$target" ]]; then
+        rm -f -- "$link"
+    else
+        ln -sfn -- "$target" "$tmp"
+        mv -Tf -- "$tmp" "$link"
+    fi
+}
+
+notify() { # quiet if there is no notification daemon
+    notify-send -a "Trackpad" -i input-touchpad -h string:x-canonical-private-synchronous:tp-profile \
+        "Trackpad: $1" "$2" 2>/dev/null || true
+}
+
+set_profile() {
+    local name target
+    name=$(resolve "$1") || die "no such profile: $1 (see: tp-profile list)"
+    target="$profiles/$name.kdl"
+    [[ -e "$link" && ! -L "$link" ]] && die "$link exists and is not a symlink; not touching it"
+    grep -Eq '^[[:space:]]*include[[:space:]]+optional=true[[:space:]]+"trackpad\.kdl"' "$niri_dir/config.kdl" \
+        || die "config.kdl does not include \"trackpad.kdl\"; the profile would have no effect"
+    check_dir=$(mktemp -d); trap 'rm -rf "${check_dir:-}"' EXIT   # global: the trap runs after return
+    cp -L "$niri_dir"/*.kdl "$check_dir"/ 2>/dev/null || true
+    cp -- "$target" "$check_dir/trackpad.kdl"
+    niri validate -c "$check_dir/config.kdl" >/dev/null 2>&1 \
+        || die "niri validate failed with $name; nothing changed"
+    swap_link "$target"
+    echo "trackpad profile: $name — $(describe "$name")"
+    notify "${name#*-}" "$(describe "$name")"
+}
+
+case "${1:-list}" in
+    list)
+        cur=$(active)
+        for f in "$profiles"/*.kdl; do
+            n=$(basename "$f" .kdl)
+            mark=" "; [[ "$n" == "$cur" ]] && mark="*"
+            printf '%s %-11s %s\n' "$mark" "$n" "$(describe "$n")"
+        done
+        [[ -n "$cur" ]] || echo "(no profile linked: the touchpad block in hardware.kdl is in effect)"
+        ;;
+    set)
+        [[ -n "${2:-}" ]] || die "usage: tp-profile set <name>"
+        set_profile "$2"
+        ;;
+    next)
+        cur=$(active); nxt=${cycle[0]}
+        for i in "${!cycle[@]}"; do
+            [[ "${cycle[$i]}" == "$cur" ]] && nxt=${cycle[$(((i + 1) % ${#cycle[@]}))]}
+        done
+        set_profile "$nxt"
+        ;;
+    off)
+        [[ -e "$link" && ! -L "$link" ]] && die "$link is not a symlink; not touching it"
+        swap_link ""
+        echo "trackpad profile removed; the touchpad block in hardware.kdl applies"
+        notify "hardware.kdl" "profile link removed"
+        ;;
+    *)
+        die "unknown command: $1 (list | set <name> | next | off)"
+        ;;
+esac

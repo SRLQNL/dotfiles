@@ -13,11 +13,18 @@ input {
         }
     }
 
+    // Fallback only. The calibrated profile comes from trackpad.kdl (included by config.kdl,
+    // switched with scripts/tp-profile or Mod+Alt+T); niri replaces this whole section with it.
+    // The dead-zone fix is not here but in udev: asahi/system/udev/hwdb.d/61-asahi-trackpad.hwdb.
+    // Same values as trackpad-profiles/2-precise.kdl, the owner's pick after the Stage G A/B.
     touchpad {
         tap
         dwt                       // ignore the trackpad while typing
         natural-scroll
         click-method "clickfinger" // 2-finger click = right, 3-finger = middle (macOS-like)
+        accel-profile "adaptive"
+        accel-speed -0.3          // slow aiming close to macOS; libinput can't also make flicks faster
+        scroll-factor 0.4         // GTK/Firefox coast after a flick; foot gets x2.5 in rules.kdl
     }
 
     // Focus follows the keyboard, not the mouse (niri default, kept).
@@ -40,13 +47,19 @@ binds {
     XF86Fn repeat=false { switch-layout "next"; }
 
     // Screen backlight. Two backlights exist: apple-panel-bl (screen) and 228600000.dsi.0
-    // (Touch Bar OLED, owned by tiny-dfr) — the device is always pinned. -n 1 keeps it >0.
-    XF86MonBrightnessUp   allow-when-locked=true { spawn "brightnessctl" "-q" "-d" "apple-panel-bl" "-n" "1" "set" "10%+"; }
-    XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "-q" "-d" "apple-panel-bl" "-n" "1" "set" "10%-"; }
+    // (Touch Bar OLED, owned by tiny-dfr) — osd.sh always pins apple-panel-bl, keeps a floor of
+    // 26/509 (~5 %; below that the panel is practically black) and shows a level popup.
+    // Stage G fix: brightnessctl 0.5 takes the -n value only glued to the flag; the old
+    // "-n" "1" was read as a command, so these keys did nothing since Stage D.
+    XF86MonBrightnessUp   allow-when-locked=true { spawn-sh "~/.config/niri/scripts/osd.sh screen up"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn-sh "~/.config/niri/scripts/osd.sh screen down"; }
 
     // Keyboard backlight (Touch Bar IllumUp/IllumDown).
-    XF86KbdBrightnessUp   allow-when-locked=true { spawn "brightnessctl" "-q" "-d" "kbd_backlight" "set" "10%+"; }
-    XF86KbdBrightnessDown allow-when-locked=true { spawn "brightnessctl" "-q" "-d" "kbd_backlight" "set" "10%-"; }
+    XF86KbdBrightnessUp   allow-when-locked=true { spawn-sh "~/.config/niri/scripts/osd.sh kbd up"; }
+    XF86KbdBrightnessDown allow-when-locked=true { spawn-sh "~/.config/niri/scripts/osd.sh kbd down"; }
+
+    // Trackpad calibration (Stage G): cycle baseline → mac → precise → fast, with a notification.
+    Mod+Alt+T repeat=false hotkey-overlay-title="Trackpad: next profile" { spawn-sh "~/.config/niri/scripts/tp-profile next"; }
 
     // Touch Bar "Search" key opens the launcher (Spotlight-like).
     XF86Search repeat=false allow-inhibiting=false { spawn-sh "~/.config/niri/scripts/fuzzel-menu.sh launcher"; }

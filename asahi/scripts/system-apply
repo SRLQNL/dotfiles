@@ -12,6 +12,11 @@
 #   happ-perms   /opt/happ -> root:root, no group/other write (happd runs as root); the empty data
 #                dir bin/core/routing stays owned by the user. Old owners/modes are saved first.
 #   backgrounds  /usr/share/backgrounds/nocturne/*.png (readable by the greeter user)
+#   trackpad     /etc/udev/hwdb.d/61-asahi-trackpad.hwdb (fuzz 1 on the trackpad's MT axes, so
+#                libinput's 0.25 mm hysteresis dead zone never switches on), hwdb update, udev
+#                change event. The running niri picks it up after `trackpad-replug` or a re-login.
+#   trackpad-replug  synthetic udev remove+add of the trackpad only: niri and tiny-dfr re-open it
+#                and re-read its udev properties without a re-login (the pad is gone for ~1 s)
 #   greeter      install greetd/ReGreet files into /etc/greetd (does NOT enable greetd)
 #   greetd-enable   enable greetd for the NEXT boot (never started from inside a running session)
 #   greetd-disable  back to text login on tty1
@@ -31,7 +36,7 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 BK="/var/backups/asahi-dotfiles/$STAMP"
 
 [[ $EUID -eq 0 ]] || { echo "system-apply: run with sudo" >&2; exit 1; }
-(($#)) || { sed -n '2,23p' "$0"; exit 2; }
+(($#)) || { sed -n '2,29p' "$0"; exit 2; }
 WORK=$(mktemp -d /run/asahi-system-apply.XXXXXX)      # root-owned, 0700
 trap 'rm -rf -- "$WORK"' EXIT
 
@@ -76,11 +81,42 @@ step_tiny_dfr() {
     local dst=/etc/tiny-dfr/config.toml src
     src=$(stage "$SYS/tiny-dfr/config.toml")
     python3 -I - "$src" <<'EOF' || fail "tiny-dfr config does not match the shipped key types"
-import sys, tomllib
+import os, sys, tomllib
 base = tomllib.load(open("/usr/share/tiny-dfr/config.toml", "rb"))
 new = tomllib.load(open(sys.argv[1], "rb"))
 for k, v in new.items():
     assert k in base and type(v) is type(base[k]), k
+    # u32/u8-style options: serde rejects a negative value and tiny-dfr then drops the whole file
+    assert not (type(v) is int and v < 0), f"{k} must not be negative"
+# tiny-dfr 0.3.7 silently drops the whole file on a bad button and panics (static image, no
+# dimming) on a missing icon or empty layer, so check every button. Actions are limited to the
+# key names the shipped config uses: they are known-good serde names of input_linux::Key.
+known = {a for layer in ("MediaLayerKeys", "PrimaryLayerKeys") for b in base[layer]
+         for a in ([b["Action"]] if isinstance(b.get("Action"), str) else b.get("Action", []))}
+fields = {"Icon", "Svg", "Text", "Theme", "Time", "Battery", "Locale", "Action", "Stretch"}
+for layer in ("MediaLayerKeys", "PrimaryLayerKeys"):
+    if layer not in new:
+        continue
+    assert new[layer], f"{layer} is empty"
+    for i, b in enumerate(new[layer]):
+        where = f"{layer}[{i}]"
+        assert isinstance(b, dict) and set(b) <= fields, f"{where}: unknown field {set(b) - fields}"
+        acts = b.get("Action", [])
+        acts = [acts] if isinstance(acts, str) else acts
+        assert isinstance(acts, list) and all(a in known for a in acts), f"{where}: unknown Action {acts}"
+        assert type(b.get("Stretch", 1)) is int and b.get("Stretch", 1) >= 1, f"{where}: Stretch"
+        assert not ({"Time", "Battery"} & set(b)), f"{where}: Time/Battery not allowed (redraw cost, panics)"
+        # Theme: icon looked up in an XDG theme, a miss panics; only the shipped icons are allowed
+        assert "Theme" not in b, f"{where}: Theme not allowed (use icons from /usr/share/tiny-dfr)"
+        for fld in ("Icon", "Svg", "Text", "Locale"):
+            assert type(b.get(fld, "")) is str, f"{where}: {fld} must be a string"
+        kinds = [f for f in ("Text", "Icon", "Svg") if f in b]
+        assert len(kinds) <= 1, f"{where}: more than one of Text/Icon"
+        if kinds and kinds[0] != "Text" and "Theme" not in b:
+            icon = b[kinds[0]]
+            assert any(os.path.isfile(f"/usr/share/tiny-dfr/{icon}.{e}") for e in ("svg", "png")), \
+                f"{where}: no icon {icon} in /usr/share/tiny-dfr"
+        assert kinds or not acts, f"{where}: a spacer must not have an Action"
 EOF
     install_file "$src" "$dst" 644
     ((CHANGED)) || return 0
@@ -165,6 +201,43 @@ step_sysctl() {
         "(kptr_restrict unpriv_bpf swappiness page-cluster)"
 }
 
+trackpad_node() { # prints /sys/class/input/eventN of the internal trackpad (by name, not by number)
+    local d
+    for d in /sys/class/input/event*; do
+        [[ "$(cat "$d/device/name" 2>/dev/null)" == "Apple SPI Trackpad" ]] && { printf '%s\n' "$d"; return 0; }
+    done
+    return 1
+}
+
+step_trackpad() {
+    local dst=/etc/udev/hwdb.d/61-asahi-trackpad.hwdb src node
+    src=$(stage "$SYS/udev/hwdb.d/61-asahi-trackpad.hwdb")
+    grep -q '^evdev:input:b001Cv05ACp0341\*$' "$src" || fail "hwdb file lost its match line"
+    node=$(trackpad_node) || fail "no 'Apple SPI Trackpad' input device found; nothing installed"
+    install_file "$src" "$dst" 644
+    if ((CHANGED == 0)) && udevadm info -q property "$node" | grep -qx 'LIBINPUT_FUZZ_35=1'; then
+        return 0    # same file, already in effect: no hwdb rebuild, no udev event
+    fi
+    systemd-hwdb update || { restore "$dst"; systemd-hwdb update; fail "systemd-hwdb update failed — restored"; }
+    udevadm trigger --action=change --settle "$node"
+    if udevadm info -q property "$node" | grep -qx 'LIBINPUT_FUZZ_35=1'; then
+        say "trackpad: udev now reports LIBINPUT_FUZZ_35=1 / 36=1 ($node)"
+    else
+        say "trackpad: LIBINPUT_FUZZ_35 not set after the change event — rolling back"
+        restore "$dst"; systemd-hwdb update; udevadm trigger --action=change --settle "$node"
+        fail "hwdb override did not apply; see: udevadm test $node"
+    fi
+    say "the running niri still uses the old properties: reboot or re-login (tested), or 'trackpad-replug'"
+}
+
+step_trackpad_replug() {
+    local node
+    node=$(trackpad_node) || fail "no 'Apple SPI Trackpad' input device found"
+    udevadm trigger --action=remove --settle "$node"
+    udevadm trigger --action=add --settle "$node"
+    say "trackpad re-announced ($node); niri and tiny-dfr re-opened it"
+}
+
 step_happ_perms() {
     local d=/opt/happ owner
     [[ -d $d && ! -L $d ]] || fail "$d missing"
@@ -235,6 +308,8 @@ for s in "$@"; do
         keyring) step_keyring ;;
         sysctl) step_sysctl ;;
         happ-perms) step_happ_perms ;;
+        trackpad) step_trackpad ;;
+        trackpad-replug) step_trackpad_replug ;;
         backgrounds) step_backgrounds ;;
         greeter) step_greeter ;;
         greetd-enable) step_greetd_enable ;;

@@ -5,6 +5,7 @@
 // window/layer rules append):
 //   config.kdl     this file — general behaviour, layout logic, startup
 //   hardware.kdl   MacBook: keyboard (us/ru, globe key), trackpad, eDP-1, Touch Bar keys
+//   trackpad.kdl   optional, untracked symlink to trackpad-profiles/<name>.kdl (tp-profile)
 //   theme.kdl      GENERATED from asahi/theme/templates (colours, radii, motion, blur)
 //   binds.kdl      keybindings (ported from the Void dotfiles, see docs/KEYBINDINGS.md)
 //   rules.kdl      window and layer rules
@@ -13,6 +14,9 @@
 // Docs: asahi/docs/ARCHITECTURE.md, PREFERENCES.md, KEYBINDINGS.md
 
 include "hardware.kdl"
+// Trackpad profile: a symlink to trackpad-profiles/<name>.kdl managed by scripts/tp-profile
+// (not in git). Must stay right after hardware.kdl: it replaces its touchpad section.
+include optional=true "trackpad.kdl"
 
 // Session-wide variables live in ~/.config/environment.d/ (they reach systemd units,
 // D-Bus-activated apps and niri). Nothing niri-only is needed here.

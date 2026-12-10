@@ -63,6 +63,21 @@ sudo chown -R srl:srl /opt/happ && sudo chmod 777 /opt/happ/bin/core/routing
 ```bash
 sudo rm /etc/tiny-dfr/config.toml && sudo systemctl restart tiny-dfr
 ```
+Только раскладку кнопок этапа G: вернуть прежний файл из `/var/backups/asahi-dotfiles/20261209-081328/etc/tiny-dfr/config.toml` (или `git log -- asahi/system/tiny-dfr/config.toml`) в репозиторий и выполнить `sudo scripts/system-apply tiny-dfr`.
+
+**Этап G: трекпад.**
+- Профиль как до этапа G: `~/.config/niri/scripts/tp-profile set baseline`. Без профиля (значения `hardware.kdl`): `tp-profile off`.
+- Мёртвая зона libinput обратно (hwdb):
+  ```bash
+  sudo rm /etc/udev/hwdb.d/61-asahi-trackpad.hwdb && sudo systemd-hwdb update
+  sudo reboot      # проверенный путь; trackpad-replug + перелогин тоже должны сработать, но не испытывались
+  ```
+
+**Этап G: niri на P-ядрах.** `rm ~/.config/systemd/user/niri.service.d/50-uclamp.conf` (в репозитории — `stow/session/.config/systemd/user/niri.service.d/`), `systemctl --user daemon-reload`; действует со следующего входа. Сразу: `uclampset -m 0 -p "$(systemctl --user show -p MainPID --value niri.service)"` (`pidof niri` не подходит: под этим именем есть и `niri msg`).
+
+**Этап G: запуск UPower при входе.** `systemctl --user disable --now upower-activate.service`. upowerd тогда стартует по первому запросу D-Bus, как раньше.
+
+**Этап G: индикатор громкости и яркости.** Бинды вызывают `~/.config/niri/scripts/osd.sh`. Чтобы вернуть прямые команды, откатить `binds.kdl` и `hardware.kdl`: `git log -p -- asahi/stow/niri/.config/niri/binds.kdl`. Если swaync не запущен, `osd.sh` всё равно выполняет действие, просто без всплывающего окна.
 
 **zram:**
 ```bash

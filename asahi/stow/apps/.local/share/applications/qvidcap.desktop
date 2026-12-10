@@ -1,0 +1,8 @@
+[Desktop Entry]
+# Hides /usr/share/applications/qvidcap.desktop (package v4l-utils) from the launcher (stage G, QA-07).
+# A user entry replaces the packaged one whole; delete this file to show it again.
+Type=Application
+Name=Qt V4L2 video capture utility
+Exec=qvidcap
+Terminal=false
+NoDisplay=true

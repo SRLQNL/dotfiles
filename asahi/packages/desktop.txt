@@ -50,6 +50,10 @@ mpv
 firefox
 pavucontrol
 wf-recorder
+libreoffice-fresh       # office suite (GTK3 VCL on Wayland); installed at the owner's request, Stage G
+libreoffice-fresh-ru    # Russian UI and help
+hunspell-ru             # spell check RU/EN (LibreOffice, Firefox, GTK apps via enchant)
+hunspell-en_us
 
 # terminal & cli
 zsh
@@ -79,6 +83,9 @@ noto-fonts-emoji
 adwaita-fonts
 ttf-nerd-fonts-symbols
 ttf-nerd-fonts-symbols-mono
+ttf-liberation          # metric-compatible Arial/Times/Courier: .docx/.xlsx keep their layout
+ttf-carlito             # metric-compatible Calibri
+ttf-caladea             # metric-compatible Cambria
 dconf
 
 # dev / agents
@@ -86,3 +93,4 @@ base-devel
 nodejs
 npm
 python-pip
+libinput-tools          # libinput record/debug-events for trackpad diagnostics (Stage G)

@@ -1,0 +1,14 @@
+// trackpad profile: mac — closest to macOS with stock options (adaptive -0.2, scroll 0.5)
+// Switch: ~/.config/niri/scripts/tp-profile (or Mod+Alt+T cycles). Background: asahi/docs/stage-g/TRACKPAD.md.
+// niri replaces the whole touchpad section from an include, so every flag is repeated here.
+input {
+    touchpad {
+        tap
+        dwt
+        natural-scroll
+        click-method "clickfinger"
+        accel-profile "adaptive"
+        accel-speed -0.2
+        scroll-factor 0.5
+    }
+}

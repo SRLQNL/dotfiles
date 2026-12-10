@@ -8,7 +8,8 @@
  *
  * Geometry: niri struts 8 + gaps 12 put windows 20 px from the edges and 20 px under
  * the bar. Popups and the control centre use the same 20 px so all edges line up.
- * Popups: opaque-ish cards, no compositor blur or shadow.
+ * Popups: opaque cards (no compositor blur under them, so any alpha let the window
+ * below show through: stage G, QA-15), no shadow.
  * Control centre: alpha 0.90 over niri xray blur, radius {{radius_panel}} = niri layer-rule
  * geometry-corner-radius (needs "layer-shell-cover-screen": false in config.json).
  */
@@ -18,7 +19,7 @@
   --cc-bg: rgba({{bg2.rgb}}, 0.90);
   --noti-border-color: rgba({{text.rgb}}, 0.06);
   --noti-bg: {{surface.rgb}};
-  --noti-bg-alpha: 0.96;
+  --noti-bg-alpha: 1.0;
   --noti-bg-darker: {{bg1}};
   --noti-bg-hover: {{overlay}};
   --noti-bg-focus: rgba({{overlay.rgb}}, 0.60);
@@ -159,6 +160,20 @@
   background: rgba({{accent.rgb}}, 0.25);
 }
 
+/* A collapsed stack of 2+ notifications is insensitive by design (swaync 0.12: the first
+ * click expands it), so the top card's buttons are :disabled and the GTK theme washed them
+ * out to grey (QA-13). Keep them readable in secondary text; once the group is expanded
+ * they are ordinary buttons again. */
+.notification-group.collapsed .notification-row .notification .notification-action > button:disabled {
+  filter: none;
+  opacity: 1;
+  color: var(--text2);
+}
+
+.notification-group.collapsed .notification-row .notification .notification-action > button:disabled label {
+  filter: none;
+}
+
 .close-button {
   background: var(--noti-close-bg);
   color: var(--text2);
@@ -214,9 +229,12 @@
   background: transparent;
 }
 
+/* Text inset (QA-16): measured on the stage G screenshot, card text starts ~24 px from the
+ * panel edge (panel padding + card border + 12 px card padding) and widget text (DND,
+ * title) at 21 px. 15 px side padding puts both on the same line. */
 .widget {
   margin: 4px 0;
-  padding: 8px 12px;
+  padding: 8px 15px;
 }
 
 .widget-notifications {
@@ -284,6 +302,22 @@
 .widget-mpris {
   padding: 0;
   margin: 4px 0;
+}
+
+/* Carousel arrows (only shown with 2+ players): compact, so the player card is not pushed
+ * ~30 px further in than the notification cards (QA-16). */
+.widget-mpris > box > button {
+  min-width: 20px;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--radius-control);
+}
+
+.widget-mpris > box > button:hover {
+  background: var(--overlay);
 }
 
 .widget-mpris .widget-mpris-player {

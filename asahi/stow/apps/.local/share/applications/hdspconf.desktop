@@ -1,0 +1,8 @@
+[Desktop Entry]
+# Hides /usr/share/applications/hdspconf.desktop (package alsa-tools) from the launcher (stage G, QA-07).
+# A user entry replaces the packaged one whole; delete this file to show it again.
+Type=Application
+Name=HDSPConf
+Exec=hdspconf
+Terminal=false
+NoDisplay=true

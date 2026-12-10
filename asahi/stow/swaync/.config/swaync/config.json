@@ -57,5 +57,12 @@
     "notifications": {
       "vexpand": true
     }
+  },
+  "notification-visibility": {
+    "osd": {
+      "app-name": "^OSD$",
+      "state": "transient",
+      "urgency": "Low"
+    }
   }
 }

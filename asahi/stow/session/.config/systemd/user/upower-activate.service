@@ -1,0 +1,19 @@
+[Unit]
+# upower.service (system) is not enabled; D-Bus starts it on the first call, which can come
+# hours after login. Until then UPower's low-battery policy (/etc/UPower/UPower.conf:
+# CriticalPowerAction at PercentageAction 2 %) is not armed. One method call at login starts
+# upowerd for the rest of the boot, without root (stage G, QA-02).
+# The alternative is `sudo systemctl enable upower.service` (owner's choice, root).
+Description=Start UPower (low-battery policy) at login via D-Bus activation
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=30
+ExecStart=/usr/bin/busctl --system --quiet call org.freedesktop.UPower /org/freedesktop/UPower org.freedesktop.UPower EnumerateDevices
+
+[Install]
+WantedBy=graphical-session.target

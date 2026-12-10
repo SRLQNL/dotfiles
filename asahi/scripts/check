@@ -11,7 +11,7 @@ ASAHI="$(cd "$(dirname "$0")/.." && pwd)"
 STOW="$ASAHI/stow"
 LIVE=0; [[ "${1:-}" == "--live" ]] && LIVE=1
 FAILS=0; WARNS=0
-SCRATCH="$(mktemp -d)"; trap 'rm -rf "$SCRATCH"' EXIT
+tmp=""; trap 'rm -rf "${tmp:-}"' EXIT   # temp dir of the trackpad-profile checks, if made
 
 ok()   { printf '  \033[32mok\033[0m   %s\n' "$*"; }
 bad()  { printf '  \033[31mFAIL\033[0m %s\n' "$*"; FAILS=$((FAILS + 1)); }
@@ -40,9 +40,24 @@ for s in $(grep -hoE '~/\.config/niri/scripts/[A-Za-z0-9_.-]+' "$STOW"/niri/.con
 done
 grep -qE '^\s*XF86Fn repeat=false( allow-when-locked=true)? \{ switch-layout "next"; \}' "$STOW/niri/.config/niri/hardware.kdl" \
     && ok "XF86Fn layout switch preserved" || bad "XF86Fn layout bind changed"
-if grep -rhE 'brightnessctl' "$STOW"/niri/.config/niri/*.kdl | grep -v -- 'kbd_backlight' | grep -qv -- '-d" "apple-panel-bl"'; then
-    bad "a brightnessctl call is not pinned to apple-panel-bl (could drive the Touch Bar OLED)"
-else ok "screen brightness pinned to apple-panel-bl"; fi
+# every brightnessctl call (binds, osd.sh, waybar) names its device: without -d it may pick
+# 228600000.dsi.0, the Touch Bar OLED, which only tiny-dfr may drive. osd.sh's read-only
+# percent_of helper takes the device as "$1" and is only called with the two names below.
+unpinned=$(grep -hE 'brightnessctl' "$STOW"/niri/.config/niri/*.kdl "$STOW"/*/.config/niri/scripts/* \
+               "$ASAHI"/theme/templates/waybar/.config/waybar/config.jsonc.tmpl 2>/dev/null \
+           | grep -vE '^\s*(#|//)' | grep -vE 'apple-panel-bl|kbd_backlight|-d "\$1"' || true)
+[[ -z "$unpinned" ]] && ok "screen brightness pinned to apple-panel-bl" \
+    || bad "brightnessctl call without apple-panel-bl/kbd_backlight (could drive the Touch Bar OLED): $unpinned"
+# trackpad profiles (Stage G): config.kdl includes the active one; each must make a valid config
+grep -qE '^include optional=true "trackpad.kdl"' "$STOW/niri/.config/niri/config.kdl" \
+    && ok "config.kdl includes trackpad.kdl (tp-profile)" || bad "config.kdl lost: include optional=true \"trackpad.kdl\""
+if command -v niri >/dev/null; then
+    tmp=$(mktemp -d)
+    for prof in "$STOW"/niri/.config/niri/trackpad-profiles/*.kdl; do
+        cp -L "$STOW"/niri/.config/niri/*.kdl "$tmp"/; cp "$prof" "$tmp/trackpad.kdl"
+        try "niri validate with trackpad profile ${prof##*/}" niri validate -c "$tmp/config.kdl"
+    done
+fi
 
 sec "shell scripts"
 while IFS= read -r -d '' f; do
@@ -74,12 +89,26 @@ done
 for f in "$ASAHI"/system/greetd/*.toml "$ASAHI"/system/tiny-dfr/config.toml "$STOW"/shell/.config/starship.toml; do
     [[ -f "$f" ]] && try "toml ${f#$ASAHI/}" python3 -I -c 'import sys,tomllib; tomllib.load(open(sys.argv[1],"rb"))' "$f"
 done
-[[ -f "$ASAHI/system/tiny-dfr/config.toml" ]] && try "tiny-dfr keys/types match /usr/share/tiny-dfr" python3 -I -c '
-import sys, tomllib
-b = tomllib.load(open("/usr/share/tiny-dfr/config.toml","rb")); n = tomllib.load(open(sys.argv[1],"rb"))
-bad = [k for k,v in n.items() if k not in b or type(v) is not type(b[k])]
-sys.exit(f"bad keys: {bad}" if bad else 0)' "$ASAHI/system/tiny-dfr/config.toml"
+# tiny-dfr: the same validator system-apply runs before installing (keys, types, every button's
+# Action/icon/Stretch); taken from system-apply so there is one copy of the rules.
+if [[ -f "$ASAHI/system/tiny-dfr/config.toml" ]]; then
+    tdfr_check=$(sed -n '/^import os, sys, tomllib$/,/^EOF$/p' "$ASAHI/scripts/system-apply" | sed '$d')
+    if [[ -n "$tdfr_check" ]]; then
+        try "tiny-dfr config valid for 0.3.7 (keys, buttons, icons)" python3 -I -c "$tdfr_check" "$ASAHI/system/tiny-dfr/config.toml"
+    else bad "tiny-dfr validator not found in scripts/system-apply"; fi
+fi
+f="$ASAHI/system/udev/hwdb.d/61-asahi-trackpad.hwdb"
+[[ -f "$f" ]] && { grep -qx 'evdev:input:b001Cv05ACp0341\*' "$f" && grep -qx ' EVDEV_ABS_35=:::1' "$f" && grep -qx ' EVDEV_ABS_36=:::1' "$f"; } \
+    && ok "trackpad hwdb (fuzz 1: no wobble dead zone)" || bad "system/udev/hwdb.d/61-asahi-trackpad.hwdb missing or changed"
 [[ -f "$STOW/look/.config/fontconfig/fonts.conf" ]] && try "fontconfig XML well-formed" python3 -I -c 'import sys,xml.dom.minidom as m; m.parse(sys.argv[1])' "$STOW/look/.config/fontconfig/fonts.conf"
+f="$STOW/session/.config/systemd/user/niri.service.d/50-uclamp.conf"
+# chrt -R (reset-on-fork) must come before uclampset: uclampset -R alone is ignored by the kernel
+# (KEEP_POLICY), and then every program niri starts inherits uclamp.min 512
+if [[ -f "$f" ]] && grep -qx 'ExecStartPost=-/usr/bin/chrt -o -R -p 0 \$MAINPID' "$f" \
+   && grep -qx 'ExecStartPost=-/usr/bin/uclampset -m 512 -p \$MAINPID' "$f" \
+   && (( $(grep -n 'chrt -o -R' "$f" | cut -d: -f1) < $(grep -n 'uclampset -m 512' "$f" | cut -d: -f1) )); then
+    ok "niri uclamp drop-in (main thread only, reset-on-fork first, failure-tolerant)"
+else bad "niri.service.d/50-uclamp.conf missing or changed (needs chrt -o -R before uclampset)"; fi
 for f in "$STOW"/session/.config/systemd/user/*.service; do
     out=$(systemd-analyze --user verify "$f" 2>&1 | grep -vE 'is not executable: No such file|Failed to prepare filename' || true)
     [[ -z "$out" ]] && ok "unit ${f##*/}" || { bad "unit ${f##*/}"; echo "$out" | sed 's/^/         /'; }
@@ -122,7 +151,7 @@ if ((LIVE)); then
     [[ ${SHELL:-} == "$login_shell" ]] || warn "session SHELL=${SHELL:-unset} differs from the login shell (re-login applies it; foot starts \$SHELL)"
     [[ -L $HOME/.local/state/niri/current-wallpaper && -e $HOME/.local/state/niri/current-wallpaper ]] \
         && ok "lock screen wallpaper link" || warn "~/.local/state/niri/current-wallpaper missing (load_wallpaper.sh creates it)"
-    for u in waybar swaync nm-applet polkit-gnome cliphist wl-clip-persist awww float-center swayidle; do
+    for u in waybar swaync nm-applet polkit-gnome cliphist wl-clip-persist awww float-center swayidle upower-activate; do
         systemctl --user -q is-enabled "$u.service" 2>/dev/null || { bad "$u.service not enabled"; continue; }
         systemctl --user -q is-active "$u.service" && ok "$u.service active" || warn "$u.service enabled but not running (re-login starts it)"
     done
@@ -130,6 +159,30 @@ if ((LIVE)); then
     [[ -z "$failed" ]] && ok "no failed user units" || bad "failed user units: $failed"
     n=$(pgrep -cx -u "$UID" waybar || true); ((n <= 1)) && ok "single waybar instance" || bad "$n waybar instances"
     pgrep -x mako >/dev/null && bad "mako running next to swaync" || ok "no competing notification daemon"
+
+    sec "live: input and scheduling (Stage G)"
+    tp=""; for d in /sys/class/input/event*; do [[ "$(cat "$d/device/name" 2>/dev/null)" == "Apple SPI Trackpad" ]] && tp=$d; done
+    if [[ -n "$tp" ]]; then
+        udevadm info -q property "$tp" | grep -qx 'LIBINPUT_FUZZ_35=1' \
+            && ok "trackpad fuzz 1 applied (no wobble hysteresis)" || warn "trackpad hwdb not applied (sudo scripts/system-apply trackpad)"
+    else warn "Apple SPI Trackpad not found"; fi
+    l=$(readlink "$HOME/.config/niri/trackpad.kdl" 2>/dev/null || true)
+    [[ -z "$l" || -e "$HOME/.config/niri/trackpad.kdl" ]] && ok "trackpad profile: $(n=${l##*/}; echo "${n:-none (hardware.kdl defaults)}")" \
+        || bad "~/.config/niri/trackpad.kdl points nowhere (tp-profile set 2-precise)"
+    npid=$(systemctl --user show -p MainPID --value niri.service 2>/dev/null || echo 0)
+    if [[ "$npid" =~ ^[1-9][0-9]*$ ]]; then
+        m=$(uclampset -p "$npid" 2>/dev/null | sed -n 's/.*min: \([0-9]*\).*/\1/p')
+        [[ "$m" == 512 ]] && ok "niri main thread uclamp.min 512 (P-cores)" \
+            || warn "niri uclamp.min=${m:-?} (drop-in applies at next login; now: chrt -o -R -p 0 $npid && uclampset -m 512 -p $npid)"
+        if [[ "$m" == 512 ]]; then
+            chrt -p "$npid" | grep -q RESET_ON_FORK && ok "niri main thread has SCHED_RESET_ON_FORK (children do not inherit uclamp)" \
+                || bad "niri lacks SCHED_RESET_ON_FORK: programs it starts inherit uclamp.min 512 (chrt -o -R -p 0 $npid)"
+            inh=0; for c in $(pgrep -P "$npid"); do
+                [[ "$(uclampset -p "$c" 2>/dev/null | sed -n 's/.*min: \([0-9]*\).*/\1/p')" == 512 ]] && inh=$((inh + 1)); done
+            ((inh == 0)) && ok "no child of niri inherited uclamp.min 512" \
+                || warn "$inh children of niri still have uclamp.min 512 (inherited before the fix; gone when they restart)"
+        fi
+    fi
 
     sec "live: hardware safety"
     systemctl -q is-active speakersafetyd.service && ok "speakersafetyd active" || bad "speakersafetyd NOT active"

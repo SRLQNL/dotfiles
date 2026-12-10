@@ -78,3 +78,44 @@
 - Оболочка входа — zsh (`chsh`), действует после перелогина.
 - По выбору владельца включён экран входа greetd + ReGreet (со следующей загрузки; текстовый вход остаётся на tty2).
 - По выбору владельца `/opt/happ` передан root (`system-apply happ-perms`, прежние права сохранены в `/var/backups/asahi-dotfiles/20261208-173840/opt/happ-perms.txt`). Пустой каталог данных `bin/core/routing` оставлен пользователю. VPN работает без перезапуска.
+
+## 2026-12-09 — Этап G: трекпад, отзывчивость, Touch Bar, интерфейс
+
+Подробно — `docs/stage-g/` (README, TRACKPAD, PERFORMANCE, TOUCHBAR, BUGS, SOURCES); решения D27–D33.
+
+- **Трекпад.**
+  - hwdb `61-asahi-trackpad.hwdb` (fuzz 1) убрал мёртвую зону libinput 0,25 мм. Новые шаги `system-apply trackpad` и `trackpad-replug`.
+  - Профили `trackpad-profiles/*.kdl`, переключатель `tp-profile`, Mod+Alt+T. Выбран `precise`, он же стоит по умолчанию в `hardware.kdl`.
+  - foot: прокрутка ×2,5.
+- **Отзывчивость.**
+  - `niri.service.d/50-uclamp.conf`: главный поток niri на P-ядрах.
+  - Инструменты замеров в `scripts/diag/`: trackpad-probe, frame-probe, perf-probe, `sched-ab.sh`.
+- **Touch Bar и медиа.**
+  - Медиа-слой сгруппирован как в macOS. `system-apply` и `check` проверяют каждую кнопку.
+  - `osd.sh`: индикатор уровня через swaync, без записи в историю.
+  - Громкость ±5 %, бинд `XF86AudioPause`.
+  - Исправлены кнопки яркости экрана: `"-n" "1"` → `--min-value=26`, в том числе колесо над waybar.
+- **Интерфейс** (реестр — `stage-g/BUGS.md`):
+  - waybar:
+    - порядок трея через `tray.orders`;
+    - цифра в «таблетке» по центру;
+    - уведомления о низком заряде;
+    - значок выключенного микрофона;
+    - ▶ на паузе;
+    - календарь с понедельника;
+    - hover у батареи и трея;
+  - `upower-activate.service` поднимает UPower при входе;
+  - swaync: непрозрачные карточки, ровные отступы, читаемые кнопки в свёрнутой группе;
+  - 14 служебных пунктов скрыто из лаунчера;
+  - скриншоты без автоповтора;
+  - Happ просит у Qt Wayland через `-platform`.
+- **Система:** задан часовой пояс владельца (был UTC). По просьбе владельца установлены LibreOffice (fresh, RU), словари RU/EN, метрически совместимые шрифты; добавлен libinput-tools.
+- **`scripts/check`:**
+  - профили трекпада, hwdb, drop-in uclamp;
+  - строгая проверка tiny-dfr;
+  - `brightnessctl` закреплён за устройством во всех местах, включая `osd.sh` и waybar;
+  - live: fuzz трекпада, активный профиль, uclamp niri, `upower-activate`.
+- **Документация:**
+  - исправлены D4, D10, D14, D25, TESTING («nm-applet первый», «яркость работает» — оба были неверны);
+  - обновлены LIMITATIONS, ROLLBACK, KEYBINDINGS, ARCHITECTURE, PACKAGES, AGENTS.md;
+  - сырые отчёты этапа G — только локально (`docs/stage-g/raw/`).

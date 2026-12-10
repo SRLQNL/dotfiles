@@ -3,11 +3,13 @@ Description=NetworkManager tray applet (indicator mode)
 PartOf=graphical-session.target
 After=graphical-session.target
 Requisite=graphical-session.target
-# Start after waybar (the tray host) and before other tray apps: first item = rightmost slot.
+# Start after waybar (the tray host). The tray position no longer depends on start order:
+# waybar's tray "orders" puts the item with Id "nm-applet" rightmost (stage G, QA-01).
 After=waybar.service
 [Service]
 # waybar is Type=simple, so After= only orders the process start. Wait (max 5 s) until its
-# tray host (StatusNotifierWatcher) is on the bus, so nm-applet registers first.
+# tray host (StatusNotifierWatcher) is on the bus, so nm-applet registers on its first try
+# instead of starting with no tray and relying on appindicator's re-registration later.
 ExecStartPre=/bin/sh -c 'for i in $(seq 50); do busctl --user --quiet status org.kde.StatusNotifierWatcher >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 0'
 ExecStart=/usr/bin/nm-applet --indicator
 Restart=on-failure

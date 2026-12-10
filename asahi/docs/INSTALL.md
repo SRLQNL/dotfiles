@@ -73,6 +73,7 @@ sudo scripts/system-apply safe   # tiny-dfr, zram, только NetworkManager, 
 sudo scripts/system-apply sysctl # hardening ядра из Void + настройка swap под zram, без core-файлов
 sudo scripts/system-apply happ-perms      # /opt/happ → root (после установки или обновления Happ)
 sudo scripts/system-apply greetd-enable   # экран входа со следующей загрузки
+sudo scripts/system-apply trackpad        # libinput без мёртвой зоны 0,25 мм (D27); действует после перезагрузки
 ```
 
 `greetd-enable` никогда не запускает greetd в текущей сессии. Запуск остановил бы `getty@tty1` и убил бы вход. После перезагрузки появится ReGreet. Текстовый вход остаётся на **Ctrl+Alt+F2**.
