@@ -9,8 +9,10 @@
 | Снимки BTRFS (только чтение), сделаны до начала работ | `@snapshots/@-20261208-073212-pre-niri` и `@snapshots/@home-20261208-073212-pre-niri` в корне ФС (subvolid=5) |
 | Архив конфигов пользователя и выбранных файлов `/etc` | `~/.local/state/niri-migration/backup-20261208-073206/` |
 | Файлы, которые заменил `scripts/apply` | `~/.local/state/asahi-dotfiles/backup-<время>/` (те же относительные пути) |
-| Файлы `/etc`, которые заменил `scripts/system-apply` | `/var/backups/asahi-dotfiles/<время>/etc/...`. Если `system-apply` запускался несколько раз, исходные файлы — в **самом раннем** каталоге; файл `<путь>.absent` означает, что до изменений файла не было |
-| Конфиг niri до миграции (тот, что работал) | `~/.local/state/asahi-dotfiles/backup-20261208-115338/.config/niri/config.kdl`. `~/.config/niri/config.kdl.bak` — это стоковый пример niri, **не** ваш конфиг |
+| Файлы `/etc`, которые заменил `scripts/system-apply` | `/var/backups/asahi-dotfiles/<время>/etc/...`. Если `system-apply` запускался несколько раз, исходные файлы — в **самом раннем** каталоге; файл `<путь>.absent` означает, что до изменений файла не было. Этап H: `20261211-014909` (faillock, zram, hwdb трекпада), `20261211-090821` (tiny-dfr этапа G, защита трекпада — `.absent`) |
+| Файлы Telegram до этапа H (старые libjxl 0.12, прежняя обёртка и `.desktop`), `~/.vscode/argv.json` до правки | `~/.local/state/asahi-dotfiles/backup-20261211-014438-telegram/` |
+| Файлы, убранные при уборке этапа H (`docs/stage-h/CLEANUP.md`) | `~/.local/state/asahi-dotfiles/backup-*-cleanup/` |
+| Конфиг niri до миграции (тот, что работал) | `~/.local/state/asahi-dotfiles/backup-20261208-115338/.config/niri/config.kdl`. |
 | Ветка git | вся работа в `asahi-niri`; `main` не тронута |
 
 ## Уровень 1. Отдельная часть конфигурации
@@ -53,9 +55,9 @@ sudo reboot                                    # значения ядра ве�
 
 **Vulkan без lavapipe.** Убрать строку `VK_LOADER_DRIVERS_DISABLE` из `stow/session/.config/environment.d/50-desktop.conf` и перезайти.
 
-**Права `/opt/happ`** (вернуть владельца `srl`, как было до D26):
+**Права `/opt/happ`** (вернуть владельцем своего пользователя, как было до D26):
 ```bash
-sudo chown -R srl:srl /opt/happ && sudo chmod 777 /opt/happ/bin/core/routing
+sudo chown -R "$USER": /opt/happ && sudo chmod 777 /opt/happ/bin/core/routing
 ```
 Точные прежние права: `/var/backups/asahi-dotfiles/20261208-173840/opt/happ-perms.txt`.
 
@@ -70,7 +72,7 @@ sudo rm /etc/tiny-dfr/config.toml && sudo systemctl restart tiny-dfr
 - Мёртвая зона libinput обратно (hwdb):
   ```bash
   sudo rm /etc/udev/hwdb.d/61-asahi-trackpad.hwdb && sudo systemd-hwdb update
-  sudo reboot      # проверенный путь; trackpad-replug + перелогин тоже должны сработать, но не испытывались
+  sudo reboot      # проверенный путь; без перезагрузки — sudo scripts/system-apply trackpad-replug (запущен 2026-12-11, свойства udev обновились) или перелогин
   ```
 
 **Этап G: niri на P-ядрах.** `rm ~/.config/systemd/user/niri.service.d/50-uclamp.conf` (в репозитории — `stow/session/.config/systemd/user/niri.service.d/`), `systemctl --user daemon-reload`; действует со следующего входа. Сразу: `uclampset -m 0 -p "$(systemctl --user show -p MainPID --value niri.service)"` (`pidof niri` не подходит: под этим именем есть и `niri msg`).
@@ -78,6 +80,26 @@ sudo rm /etc/tiny-dfr/config.toml && sudo systemctl restart tiny-dfr
 **Этап G: запуск UPower при входе.** `systemctl --user disable --now upower-activate.service`. upowerd тогда стартует по первому запросу D-Bus, как раньше.
 
 **Этап G: индикатор громкости и яркости.** Бинды вызывают `~/.config/niri/scripts/osd.sh`. Чтобы вернуть прямые команды, откатить `binds.kdl` и `hardware.kdl`: `git log -p -- asahi/stow/niri/.config/niri/binds.kdl`. Если swaync не запущен, `osd.sh` всё равно выполняет действие, просто без всплывающего окна.
+
+**Этап H.** Каждый пункт откатывается отдельно. Пользовательские — `git checkout <коммит до этапа H>
+-- <файл>` (коммит этапа G: `5b59287`), затем `scripts/render-theme`, если файл генерируется.
+
+| Что | Откат |
+|---|---|
+| Квант PipeWire 2048 (D34) | `scripts/apply --unstow audio`, затем перелогин (или сразу: `pw-metadata -n settings 0 clock.min-quantum 32; pw-metadata -n settings 0 clock.quantum 1024`). Перезапускать PipeWire вручную не нужно |
+| Центр уведомлений: клик мимо закрывает, без стекла (D35) | `layer-shell-cover-screen: false` в `stow/swaync/.config/swaync/config.json`, правило размытия `swaync-control-center` из git в `theme/templates/niri/.config/niri/theme.kdl.tmpl`, `scripts/render-theme`, `swaync-client -R -rs` |
+| Подтверждение в меню питания, семейство меню (D36) | Вернуть из git `theme/templates/menus/.config/niri/scripts/power-menu.sh.tmpl` и `stow/menus/.config/niri/scripts/fuzzel-menu.sh` (а также `net-control.sh`, `set_wallpaper.sh`), `scripts/render-theme` |
+| Клик мимо fuzzel (D37) | `keyboard-focus=exclusive` в `theme/templates/fuzzel/.config/fuzzel/fuzzel.ini.tmpl`, `scripts/render-theme` |
+| Медиаклавиши через `media.sh` (D38) | Вернуть в `binds.kdl` строки `playerctl play-pause` и т. д. из git (`git log -p -- asahi/stow/niri/.config/niri/binds.kdl`) |
+| Touch Bar 17 кнопок (D39) | `git checkout 5b59287 -- asahi/system/tiny-dfr/config.toml && sudo scripts/system-apply tiny-dfr` (или файл из `/var/backups/asahi-dotfiles/20261211-090821/`). При панике tiny-dfr шаг сам вернёт прежний файл |
+| Индикатор при DND (D40) | Убрать `-h boolean:SWAYNC_BYPASS_DND:true` из `osd.sh` и `net-control.sh` |
+| `popup_alpha` (D41) | `popup_alpha = "1.0"` в `theme/nocturne.toml`, `scripts/render-theme`, `systemctl --user restart waybar` (вернутся чёрные углы) |
+| faillock 5 / 60 с (D42) | `sudo cp /var/backups/asahi-dotfiles/20261211-014909/etc/security/faillock.conf /etc/security/` |
+| zram = ОЗУ (D43) | `sudo cp /var/backups/asahi-dotfiles/20261211-014909/etc/systemd/zram-generator.conf /etc/systemd/`, перезагрузка |
+| Telegram-прокладка (D44) | Удалить из `stow/apps` обёртку `.local/bin/telegram-compat`, `.local/share/applications/org.telegram.desktop.desktop`, `.local/share/dbus-1/services/org.telegram.desktop.service`, затем `scripts/apply` и `busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig`. Без прокладки Telegram 7.4.1-2 не запустится |
+| VS Code в gnome-keyring (D45) | Убрать `"password-store"` из `~/.vscode/argv.json` (прежний файл — в `backup-20261211-014438-telegram/`) |
+| Трекпад: сужённый hwdb и защита при загрузке (D47) | `sudo systemctl disable asahi-trackpad-fuzz.service && sudo rm /etc/systemd/system/asahi-trackpad-fuzz.service /usr/local/libexec/asahi-trackpad-fuzz`; hwdb — из `20261211-014909/etc/udev/hwdb.d/`, затем `sudo systemd-hwdb update` |
+| Типы файлов (`mimeapps.list`: .sh → Text Editor, AVIF/HEIC/JXL → Loupe, tg:// → Telegram, spotify: → Spotifast) | `git checkout 5b59287 -- asahi/stow/apps/.config/mimeapps.list` |
 
 **zram:**
 ```bash
@@ -122,11 +144,13 @@ cat /var/log/regreet/log            # ReGreet
 
 ## Уровень 4. Вернуть отдельные файлы из снимка BTRFS
 
+`<rootdev>` — раздел с корнем BTRFS: `findmnt -no SOURCE / | sed 's/\[.*//'` (у этой машины `/dev/nvme0n1p5`, на другой разметке номер другой). Имена снимков ниже — этой машины; свои смотрите через `ls`.
+
 ```bash
-sudo mkdir -p /mnt/btrfs-top && sudo mount -o subvolid=5 /dev/nvme0n1p5 /mnt/btrfs-top
+sudo mkdir -p /mnt/btrfs-top && sudo mount -o subvolid=5 <rootdev> /mnt/btrfs-top
 ls /mnt/btrfs-top/@snapshots/
 # файл пользователя:
-cp -a /mnt/btrfs-top/@snapshots/@home-20261208-073212-pre-niri/srl/.config/<путь> ~/.config/<путь>
+cp -a /mnt/btrfs-top/@snapshots/@home-20261208-073212-pre-niri/$USER/.config/<путь> ~/.config/<путь>
 # системный файл:
 sudo cp -a /mnt/btrfs-top/@snapshots/@-20261208-073212-pre-niri/etc/<файл> /etc/<файл>
 sudo umount /mnt/btrfs-top
@@ -139,7 +163,7 @@ sudo umount /mnt/btrfs-top
 - Загрузитесь как в уровне 3 и войдите под root. Подтом @home не должен быть смонтирован.
 
 ```bash
-mount -o subvolid=5 /dev/nvme0n1p5 /mnt/btrfs-top && cd /mnt/btrfs-top
+mount -o subvolid=5 <rootdev> /mnt/btrfs-top && cd /mnt/btrfs-top
 mv @home @home-broken-$(date +%F)
 btrfs subvolume snapshot @snapshots/@home-20261208-073212-pre-niri @home
 # для системы (/boot внутри @, ядро вернётся вместе с ним):
@@ -160,6 +184,7 @@ ESP (`nvme0n1p4`, m1n1/u-boot) в снимки не входит. Этот пр�
 Все конфиги в `$HOME` — симлинки в `~/Projects/dotfiles/asahi/stow/`. Если каталог переместить или удалить, симлинки повиснут. Перестанут работать waybar, swaync, хоткеи из новых файлов и, главное, автоблокировка (`swayidle` → `lock.sh`).
 - Проверка: `scripts/check --live` (раздел «links») покажет неполные пакеты.
 - Починка: верните каталог на место или запустите `scripts/apply` из нового места — stow перепривяжет всё к новому пути.
+- Ссылки включения юнитов (`~/.config/systemd/user/*.wants/`) systemd записал с абсолютным путём в старый каталог. После переезда: `systemctl --user reenable nm-applet polkit-gnome cliphist wl-clip-persist awww awww-restore float-center swayidle upower-activate`. Проверка, что висячих не осталось: `find ~/.config/systemd/user -xtype l`.
 
 ## Восстановить старую среду на Void
 
