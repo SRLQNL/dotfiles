@@ -100,6 +100,11 @@ mkdir -p "$HOME/Pictures/Screenshots" "${XDG_STATE_HOME:-$HOME/.local/state}/nir
 
 if has session; then
     systemctl --user daemon-reload
+    # After a repo move the *.wants links (absolute paths into the old checkout) dangle and `enable`
+    # leaves them: drop only broken links so enable re-creates them (RE-13). Never use `reenable`
+    # here: for a stow-linked unit its disable half deletes the stow symlink itself (systemd treats
+    # it as a `systemctl link`ed unit), and the enable half then fails (seen in Stage H).
+    find "$HOME/.config/systemd/user" -path '*.wants/*' -xtype l -delete 2>/dev/null || true
     # Packaged units (waybar, swaync, ssh-agent) + ours from stow/session.
     systemctl --user enable waybar.service swaync.service ssh-agent.socket \
         nm-applet.service polkit-gnome.service cliphist.service wl-clip-persist.service \

@@ -15,6 +15,13 @@
 # .local/share/applications/org.telegram.desktop.desktop, .local/share/dbus-1/services/org.telegram.desktop.service.
 shim="$HOME/.local/lib/telegram-compat"
 if grep -q 'libjxl\.so\.0\.12' /usr/bin/Telegram 2>/dev/null; then
+  # After the next libjxl soname bump the aliases would dangle and Telegram would die with a loader error.
+  if [ ! -e /usr/lib/libjxl.so.0.13 ] || [ ! -e /usr/lib/libjxl_threads.so.0.13 ]; then
+    msg="libjxl 0.13 is gone (soname bump?): the Telegram shim needs updating, see docs/APPS.md"
+    notify-send -a Telegram -u critical "Telegram cannot start" "$msg" 2>/dev/null || true
+    echo "telegram-compat: $msg" >&2
+    exit 1
+  fi
   if [ ! -e "$shim/libjxl.so.0.12" ] || [ ! -e "$shim/libjxl_threads.so.0.12" ]; then
     mkdir -p "$shim"
     ln -sf /usr/lib/libjxl.so.0.13 "$shim/libjxl.so.0.12"

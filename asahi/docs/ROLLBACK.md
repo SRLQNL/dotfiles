@@ -184,7 +184,7 @@ ESP (`nvme0n1p4`, m1n1/u-boot) в снимки не входит. Этот пр�
 Все конфиги в `$HOME` — симлинки в `~/Projects/dotfiles/asahi/stow/`. Если каталог переместить или удалить, симлинки повиснут. Перестанут работать waybar, swaync, хоткеи из новых файлов и, главное, автоблокировка (`swayidle` → `lock.sh`).
 - Проверка: `scripts/check --live` (раздел «links») покажет неполные пакеты.
 - Починка: верните каталог на место или запустите `scripts/apply` из нового места — stow перепривяжет всё к новому пути.
-- Ссылки включения юнитов (`~/.config/systemd/user/*.wants/`) systemd записал с абсолютным путём в старый каталог. После переезда: `systemctl --user reenable nm-applet polkit-gnome cliphist wl-clip-persist awww awww-restore float-center swayidle upower-activate`. Проверка, что висячих не осталось: `find ~/.config/systemd/user -xtype l`.
+- Ссылки включения юнитов (`~/.config/systemd/user/*.wants/`) systemd записал с абсолютным путём в старый каталог. `scripts/apply` (пакет `session`) удаляет только повисшие из них и включает юниты заново; `scripts/check --live` предупреждает, если такие ссылки остались. **Не используйте `systemctl --user reenable`** для наших юнитов: его половина disable удаляет саму stow-ссылку на unit-файл (systemd считает её «прилинкованным» юнитом), и включение затем падает с «Unit … does not exist» — проверено на этапе H.
 
 ## Восстановить старую среду на Void
 

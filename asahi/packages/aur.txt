@@ -1,4 +1,5 @@
-# AUR packages (arch=any, no binaries). Review the PKGBUILD, then build with makepkg:
+# AUR packages: fonts and cursor (arch=any) plus two binary owner apps below (VS Code, Spotifast).
+# Review the PKGBUILD, then build with makepkg:
 #   git clone https://aur.archlinux.org/<pkg>.git && cd <pkg> && less PKGBUILD && makepkg -si
 # No AUR helper is installed on purpose.
 otf-geist               # Geist (UI font), from vercel/geist-font release

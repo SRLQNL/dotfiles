@@ -1,7 +1,7 @@
 # Repo packages for the niri desktop (Arch Linux ARM + Asahi ALARM, aarch64).
 # Install:  grep -vE '^\s*(#|$)' packages/desktop.txt | sed 's/\s*#.*//' | sudo pacman -S --needed -
-# Base system (asahi-meta, linux-asahi, m1n1, uboot-asahi, asahi-desktop-meta with
-# speakersafetyd/asahi-audio/pipewire/wireplumber/pavucontrol) is assumed installed by the Asahi installer.
+# Base system: asahi-meta, linux-asahi, m1n1, uboot-asahi come with the ALARM image; asahi-desktop-meta
+# (speakersafetyd/asahi-audio/pipewire/wireplumber/pavucontrol) is installed in docs/INSTALL.md step 1.
 
 # compositor & session
 niri                    # 26.04+: includes, blur, recent-windows
@@ -69,7 +69,7 @@ telegram-desktop        # ALARM 7.4.1-2 is linked against libjxl.so.0.12, extra 
                         # Remove the wrapper once `readelf -d /usr/bin/Telegram | grep libjxl` shows 0.13
                         # (i.e. ALARM rebuilt telegram-desktop); re-check after every pacman -Syu.
 # VS Code: visual-studio-code-bin (AUR, Microsoft binary) — see packages/aur.txt.
-# Spotify: no official aarch64 client; the replacement is still to be decided (Stage H, 06-spotify).
+# Spotify: no official aarch64 client; Spotifast (AUR spotifast-bin) + Spotify Soloist — see packages/aur.txt.
 
 # terminal & cli
 zsh

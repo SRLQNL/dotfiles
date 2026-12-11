@@ -159,6 +159,9 @@ if ((LIVE)); then
             bad "swayidle.service not running: no idle lock and NO lock before sleep (systemctl --user start swayidle)"
         else warn "$u.service enabled but not running (re-login starts it)"; fi
     done
+    dangling=$(find "$HOME/.config/systemd/user" -path '*.wants/*' -xtype l -printf '%f ' 2>/dev/null)
+    [[ -z "$dangling" ]] && ok "no dangling user unit links" \
+        || warn "dangling user unit links (repo moved?): ${dangling% } — scripts/apply session re-creates them"
     failed=$(systemctl --user --failed --no-legend --plain | awk '{print $1}' | xargs)
     [[ -z "$failed" ]] && ok "no failed user units" || bad "failed user units: $failed"
     n=$(pgrep -cx -u "$UID" waybar || true); ((n <= 1)) && ok "single waybar instance" || bad "$n waybar instances"
@@ -204,6 +207,15 @@ if ((LIVE)); then
     n=$(journalctl -b -u speakersafetyd --no-pager -q -o cat 2>/dev/null | grep -c 'panicked' || true)
     ((n == 0)) && ok "speakersafetyd: no panics this boot" \
         || warn "speakersafetyd panicked $n× this boot (restarted by systemd; known resume bug — docs/LIMITATIONS.md, SR-02)"
+    # Stage H AU-1/D34: the graph clock is pinned by stow/audio (60-fixed-quantum.conf). A lower live value means
+    # the drop-in is not linked, or PipeWire has not been restarted since (log out and in; never restart it here).
+    pwq=$(timeout 3 pw-metadata -n settings 0 2>/dev/null \
+        | sed -n "s/.*key:'clock\.\(min-quantum\|quantum\)' value:'\([0-9]*\)'.*/\1=\2/p" | sort | tr '\n' ' ')
+    case $pwq in
+        "min-quantum=2048 quantum=2048 ") ok "PipeWire quantum pinned at 2048 (min 2048)" ;;
+        "") warn "PipeWire settings not readable (pw-metadata)" ;;
+        *) warn "PipeWire quantum not pinned: ${pwq% } (want 2048/2048; scripts/apply audio, then re-login)" ;;
+    esac
     grep -qx 'deny = 5' /etc/security/faillock.conf 2>/dev/null && grep -qx 'unlock_time = 60' /etc/security/faillock.conf \
         && ok "faillock: 5 tries / 60 s lock-out" || warn "faillock still at the stock 3 tries / 10 min (sudo scripts/system-apply faillock)"
     if swapon --show=NAME --noheadings | grep -q zram0; then
