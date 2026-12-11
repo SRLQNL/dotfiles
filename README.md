@@ -1,5 +1,9 @@
 # dotfiles
 
+> **Current setup: [`asahi/`](asahi/README.md)** — niri on a MacBook Pro 13″ M1 (Arch Linux ARM + Asahi ALARM),
+> release `asahi-v1.0.0`. Everything below and outside `asahi/` is the previous Void Linux + NVIDIA setup,
+> kept as history and as the source of the owner's preferences; do not run its installers on the Mac.
+
 Portable dotfiles for Void Linux + niri Wayland desktop.
 Managed with [GNU Stow](https://www.gnu.org/software/stow/).
 

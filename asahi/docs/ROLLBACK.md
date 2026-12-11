@@ -13,7 +13,7 @@
 | Файлы Telegram до этапа H (старые libjxl 0.12, прежняя обёртка и `.desktop`), `~/.vscode/argv.json` до правки | `~/.local/state/asahi-dotfiles/backup-20261211-014438-telegram/` |
 | Файлы, убранные при уборке этапа H (`docs/stage-h/CLEANUP.md`) | `~/.local/state/asahi-dotfiles/backup-*-cleanup/` |
 | Конфиг niri до миграции (тот, что работал) | `~/.local/state/asahi-dotfiles/backup-20261208-115338/.config/niri/config.kdl`. |
-| Ветка git | вся работа в `asahi-niri`; `main` не тронута |
+| Ветка git | этапы A–H — в `asahi-niri`; `main` перемотана на неё после `asahi-v1.0.0`. Состояние до миграции — коммит `24b904a` (старый `main`) |
 
 ## Уровень 1. Отдельная часть конфигурации
 
@@ -188,4 +188,4 @@ ESP (`nvme0n1p4`, m1n1/u-boot) в снимки не входит. Этот пр�
 
 ## Восстановить старую среду на Void
 
-Старая система — ветка `main` (`desktop/`, `home/`, `apps/`). Она для Void/runit/NVIDIA и на этот Mac не переносится. Держите её как историю.
+Старая система — файлы вне `asahi/` (`desktop/`, `home/`, `apps/`) и коммит `24b904a` (прежний `main`). Она для Void/runit/NVIDIA и на этот Mac не переносится. Держите её как историю.

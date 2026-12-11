@@ -1,7 +1,8 @@
 # AGENTS.md — rules for AI agents working on `asahi/`
 
 This tree is the **owner's personal desktop** on a MacBook Pro 13" M1 (J293, Touch Bar),
-Arch Linux ARM + Asahi ALARM, systemd, niri 26.04. It lives on branch `asahi-niri` of the dotfiles repo.
+Arch Linux ARM + Asahi ALARM, systemd, niri 26.04. It lives on branch `main` of the dotfiles repo (`main` was fast-forwarded to `asahi-niri` after
+`asahi-v1.0.0`; `asahi-niri` stays as the Stage A–H working branch).
 The old Void/runit/NVIDIA setup outside `asahi/` is history/reference only — **never run** `install.sh`,
 `bootstrap.sh` or `scripts/install-*.sh` on this machine.
 

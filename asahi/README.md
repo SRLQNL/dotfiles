@@ -1,7 +1,7 @@
 # asahi — niri на MacBook Pro 13″ M1
 
 Личная рабочая среда владельца на **Arch Linux ARM + Asahi ALARM** с композитором **niri 26.04**.
-Это продолжение старых dotfiles (Void + niri + NVIDIA, ветка `main`): та же логика и те же хоткеи, а оформление,
+Это продолжение старых dotfiles (Void + niri + NVIDIA, файлы вне `asahi/` и история ветки `main`): та же логика и те же хоткеи, а оформление,
 производительность и интеграция с Mac (Touch Bar, трекпад, звук, клавиши) сделаны заново.
 
 ![Рабочий стол: waybar и центр уведомлений](docs/screenshots/desktop.png)

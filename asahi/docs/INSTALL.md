@@ -45,8 +45,7 @@ localectl status                                    # LANG должен быть
 
 ```bash
 mkdir -p ~/Projects && cd ~/Projects
-git clone https://github.com/SRLQNL/dotfiles.git && cd dotfiles
-git switch asahi-niri
+git clone https://github.com/SRLQNL/dotfiles.git && cd dotfiles   # ветка main
 install -m755 asahi/scripts/git-hooks/secret-scan .git/hooks/pre-commit
 install -m755 asahi/scripts/git-hooks/secret-scan .git/hooks/pre-push
 ```
