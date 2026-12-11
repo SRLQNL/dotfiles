@@ -98,10 +98,11 @@
     // nm-applet stays rightmost (next to the language chip) whatever starts first: "orders"
     // sorts by the item's StatusNotifierItem Id, higher = further right, unlisted items = 0
     // in registration order. No reverse-direction: in waybar 0.16 reorderBox() undoes it.
-    // spacing 0: the gaps are item padding in style.css (each icon has its own hover chip).
+    // spacing 2 between the 26 px hover chips (image padding in style.css: the item's event box
+    // ignores CSS padding in GTK 3).
     "tray": {
         "icon-size": 16,
-        "spacing": 0,
+        "spacing": 2,
         "show-passive-items": true,
         "orders": {
             "nm-applet": 100
@@ -196,7 +197,7 @@
         "return-type": "json",
         "exec-if": "command -v swaync-client",
         "exec": "swaync-client -swb",
-        "on-click": "swaync-client -t -sw",
+        "on-click": "pkill -x fuzzel; swaync-client -t -sw",
         "on-click-right": "swaync-client -d -sw",
         "escape": true
     },

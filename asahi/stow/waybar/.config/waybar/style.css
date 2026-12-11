@@ -121,14 +121,14 @@ window#waybar {
 #window { color: @text2; }
 
 /* ── Tray ─────────────────────────────────────────────────────────────── */
-/* Each icon is its own click target, so each gets the hover chip. Spacing comes from
- * the 4 px item padding (config "spacing": 0): 8 px between icons, 8 px at the ends. */
+/* Each icon is its own click target with its own hover chip. The item is a GtkEventBox and
+ * GTK 3 ignores CSS padding and margin on it (Stage H UI-3: the icons touched), so the padding
+ * goes on the image: 16 px icon + 2 x 5 px = a 26 x 24 chip, same height and radius as every
+ * module chip. Config "spacing": 2 separates the chips: ~12 px between icons. */
 #tray { padding: 0 4px; }
 
-#tray > widget {
-    padding: 0 4px;
-    border-radius: 8px;
-}
+#tray > widget { border-radius: 8px; }
+#tray > widget > image { padding: 0 5px; }
 
 #tray > widget:hover { background-color: alpha(@overlay, 0.9); }
 
@@ -139,14 +139,15 @@ window#waybar {
     border-radius: 8px;
 }
 
-/* ── Language chip (EN / RU) ──────────────────────────────────────────── */
+/* ── Language chip (EN / RU): read-only indicator, so no hover ────────── */
 #language {
     margin: 6px 4px;
     padding: 0 6px;
     font-size: 11px;
     font-weight: 600;
     color: @text2;
-    border: 1px solid @hairline_pop;
+    /* Filled like the other chips (it was the only outlined element on the bar). */
+    background-color: @hairline_pop;
     border-radius: 6px;
 }
 
@@ -177,11 +178,18 @@ window#waybar {
 #custom-power:hover { color: @error; }
 
 /* ── Tooltips and tray menus ──────────────────────────────────────────── */
+/* The alpha below 1 is load-bearing. With a fully opaque background GTK 3 declares the whole
+ * tooltip opaque (wl_surface.set_opaque_region), minus only the decoration's corner radii, which
+ * the "*" reset above zeroes; niri then draws the transparent rounded corners black (Stage H UI-1).
+ * The same values are in gtk-3.0/gtk.css and gtk-4.0/gtk.css, so every tooltip looks alike. */
 tooltip {
-    background-color: @surface;
+    background-color: alpha(@surface, 0.99);
     border: 1px solid @hairline_pop;
     border-radius: 8px;
 }
+
+/* Undo the "*" reset on the tooltip's CSD node: the theme's radius, never more than ours. */
+tooltip.csd decoration { border-radius: 8px; }
 
 tooltip label {
     color: @text;
@@ -192,14 +200,18 @@ tooltip label {
  * (adw-gtk3 ".background.popup"), so only the rounded menu shows. Items are inset by
  * 4 px with radius_control − 4 so a hovered first/last item stays inside the corners. */
 menu {
-    background-color: @surface;
+    background-color: alpha(@surface, 0.99);
     color: @text;
     border: 1px solid @hairline_pop;
     border-radius: 8px;
     padding: 4px;
 }
 
-.csd.popup decoration { border-radius: 8px; }
+/* The "*" reset also removed the theme's menu shadow; a soft drop shadow restores depth. */
+.csd.popup decoration {
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
 
 menuitem {
     padding: 6px 8px;

@@ -55,3 +55,19 @@ selection {
   background-color: {{selection}};
   color: {{text}};
 }
+
+/* Tooltips: one look everywhere (same values as waybar's style.css): Nocturne surface, hairline,
+ * radius_control. The background alpha must stay below 1 (token popup_alpha): with an opaque
+ * background GTK 3 declares the popup opaque and niri draws its rounded corners black (Stage H UI-1). */
+tooltip.background {
+  background-color: rgba({{surface.rgb}}, {{popup_alpha}});
+  border: 1px solid rgba({{text.rgb}}, 0.10);
+  border-radius: {{radius_control}}px;
+}
+tooltip.csd decoration { border-radius: {{radius_control}}px; }
+
+/* adw-gtk3 paints tooltip text white with a black 1 px text-shadow; use the Nocturne text colour. */
+tooltip.background label {
+  color: {{text}};
+  text-shadow: none;
+}

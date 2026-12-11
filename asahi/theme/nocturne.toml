@@ -66,6 +66,11 @@ radius_launcher = "16"
 radius_card    = "14"
 radius_panel   = "18"
 radius_control = "8"
+# Background alpha of tooltips and popup menus (waybar, GTK 3, GTK 4). MUST stay below 1: GTK 3
+# declares a popup with a fully opaque background opaque (wl_surface.set_opaque_region) and niri
+# then draws its transparent rounded corners black (Stage H UI-1). 0.99: ~2/255 ghosting over
+# bright text (0.97 left a faint but visible ghost of terminal text, measured).
+popup_alpha    = "0.99"
 cursor_theme   = "phinger-cursors-light"
 cursor_size    = "24"
 icon_theme     = "Papirus-Dark-Violet"  # user theme: Papirus-Dark + violet folders (scripts/make-icon-theme)
