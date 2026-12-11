@@ -252,7 +252,7 @@
 ## D46. Spotify: Spotifast из пакета и Spotify Soloist
 - **Почему (SP-01…05).** Официального клиента Spotify под aarch64 нет. Spotifast — единственный поддерживаемый графический клиент с MPRIS, треем, Connect и очередью. Воспроизведение не работало не из-за сети: Spotify отказывает librespot в ключах аудио для аккаунтов, созданных после определённой даты (librespot #1649; относится ко **всем** клиентам на librespot, исправления нет). Работает Spotify Soloist — официальный плеер Spotify под arm64, который Spotifast запускает сам; нужны Premium и разовое сопряжение.
 - **Как.** AUR `spotifast-bin` (PKGBUILD автора, архив релиза закреплён по sha256) вместо AppImage: у AppImage был SIGBUS при каждом выключении и самодельный `.desktop`. Ссылки `spotify:` открывает Spotifast (`mimeapps.list`).
-- **Состояние на 2026-12-11.** `spotifast-bin` 0.18.0 установлен; лаунчер и ссылки `spotify:` запускают его (`/usr/share/applications/spotifast.desktop`). Самодельный `.desktop` удалён при уборке. Старый AppImage лежит до приёмки, затем удаляется (CL-16 в `docs/stage-h/CLEANUP.md`). Настройки Spotifast и Soloist общие для пакета и AppImage.
+- **Состояние на 2026-12-11.** `spotifast-bin` 0.18.0 установлен; лаунчер и ссылки `spotify:` запускают его (`/usr/share/applications/spotifast.desktop`). Самодельный `.desktop` удалён при уборке. Старый AppImage удалён после приёмки (CL-16 в `docs/stage-h/CLEANUP.md`); настройки Spotifast и Soloist остались — они общие.
 - **Альтернатива.** Веб-плеер Spotify в Firefox (Widevine есть); он скрыт из waybar и swaync по дизайну.
 
 ## D47. Защита трекпада при загрузке
