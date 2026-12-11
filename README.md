@@ -1,392 +1,121 @@
-# dotfiles
+# dotfiles — niri на MacBook Pro 13″ M1
 
-> **Current setup: [`asahi/`](asahi/README.md)** — niri on a MacBook Pro 13″ M1 (Arch Linux ARM + Asahi ALARM),
-> release `asahi-v1.0.0`. Everything below and outside `asahi/` is the previous Void Linux + NVIDIA setup,
-> kept as history and as the source of the owner's preferences; do not run its installers on the Mac.
+Личная рабочая среда владельца на **Arch Linux ARM + Asahi ALARM** с композитором **niri 26.04**.
+Это продолжение прежних dotfiles (Void + niri + NVIDIA): та же логика и те же хоткеи, а оформление,
+производительность и интеграция с Mac (Touch Bar, трекпад, звук, клавиши) сделаны заново.
 
-Portable dotfiles for Void Linux + niri Wayland desktop.
-Managed with [GNU Stow](https://www.gnu.org/software/stow/).
+Всё, что относится к этой среде, лежит в каталоге [`asahi/`](asahi/); пути в командах ниже — относительно него.
+Прежняя среда на Void (файлы вне `asahi/`) описана в [README.void.md](README.void.md) и хранится как история.
 
-Russian version: [README.ru.md](README.ru.md).
+![Рабочий стол: waybar и центр уведомлений](asahi/docs/screenshots/desktop.png)
 
-## Install On A New Void Machine
+<p>
+  <img src="asahi/docs/screenshots/launcher.png" width="49%" alt="Лаунчер fuzzel (Mod+D)">
+  <img src="asahi/docs/screenshots/power-confirm.png" width="33%" alt="Меню питания спрашивает подтверждение">
+</p>
 
-After the Void installer finishes:
+Сверху — waybar и центр уведомлений (колокольчик), ниже — лаунчер (Mod+D) и подтверждение в меню питания
+(«Cancel» выбран заранее). Обои Nocturne генерирует `scripts/gen-wallpaper`; название трека на снимке размыто.
+Окна: радиус 14, зазоры 12, фокус — градиент лаванда→роза, тени только у плавающих.
 
-1. Boot into the installed system.
-2. Log in as your normal user, not as `root`.
-3. Make sure that user can run root commands with `sudo` or `doas`.
-4. Run the one-line bootstrap.
+**Тема «Nocturne»:**
+- глубокий фиолетово-чёрный фон;
+- один лавандовый акцент, розовый — для внимания, мятный — для «ок»;
+- шрифты Geist и Geist Mono.
 
-```sh
-sudo xbps-install -Sy curl ca-certificates && sh -c "$(curl -fsSL https://raw.githubusercontent.com/SRLQNL/dotfiles/main/bootstrap.sh)"
+## Совместимость
+
+| Машина | Состояние |
+|---|---|
+| MacBook Pro 13″ M1 2020 (J293, Touch Bar), Asahi ALARM | **Проверено** — единственная машина, на которой это работало |
+| Другие Mac на Apple Silicon (Air M1, M2 и новее) | Не проверено. Специфичны для J293: шаг `tiny-dfr` (Touch Bar), шаг `trackpad` (hwdb для трекпада 05ac:0341), масштаб `eDP-1` 1.75 в `hardware.kdl`, устройство подсветки `apple-panel-bl`. Без Touch Bar пропустите `tiny-dfr` и `trackpad`; остальное должно работать, но проверьте `scripts/check --live` |
+| Другие дистрибутивы на Asahi (Fedora Asahi Remix) | Не поддерживается: списки пакетов и шаги — под Arch |
+
+## Быстрый старт
+
+Порядок важен. Полная версия с базовой системой, AUR и приложениями — [docs/INSTALL.md](asahi/docs/INSTALL.md).
+
+```bash
+cd ~/Projects/dotfiles/asahi                 # путь важен: на него указывают симлинки
+grep -vE '^\s*(#|$)' packages/desktop.txt | sed 's/\s*#.*//' | sudo pacman -S --needed -   # пакеты (+ AUR, см. INSTALL)
+scripts/check                                # проверить репозиторий (только чтение)
+scripts/apply --dry-run                      # что изменится в $HOME
+scripts/apply                                # применить (с бэкапом конфликтов)
+scripts/make-icon-theme && scripts/gen-wallpaper && scripts/gsettings-apply
+sudo scripts/system-apply safe sysctl faillock trackpad   # root-части, каждая с бэкапом
+sudo scripts/system-apply greetd-enable      # экран входа со следующей загрузки
+# перезагрузка, затем:
+scripts/check --live
 ```
 
-Then reboot.
-
-```sh
-sudo reboot
-```
-
-On the login screen choose `Niri (SDDM wrapper)` if SDDM does not select it
-automatically.
-
-### What the command does
-
-The bootstrap script:
-
-- checks that the system is Void Linux;
-- installs `git`, `curl`, and `ca-certificates` if needed;
-- clones or updates this repository at `~/dotfiles`;
-- runs `./install.sh --bootstrap`;
-- creates `hosts/<hostname>/host.env` automatically when it does not exist;
-- installs the base Void+niri desktop package set;
-- applies stow-managed home config;
-- installs the niri SDDM wrapper session;
-- enables the base runit services needed for a graphical login:
-  `dbus`, `elogind`, `NetworkManager`, `polkitd`, and `sddm`.
-
-The default bootstrap does not silently enable Steam, RGB, GRUB theming, USB quirks,
-custom nftables rules, or SSH hardening. Those are host/profile choices.
-
-### Requirements
-
-- Run the command as the target desktop user.
-- Do not run it with `sudo sh ...` or as direct `root`.
-- The user must already be allowed to use `sudo` or `doas`.
-
-If your fresh Void install does not have `sudo` or `doas`, configure one first as
-root. Example for `sudo`:
-
-```sh
-su -
-xbps-install -Sy sudo
-usermod -aG wheel YOUR_USER
-EDITOR=nano visudo
-```
-
-In `visudo`, allow the `wheel` group, then log out and back in as `YOUR_USER`.
-
-### Optional Profiles
-
-Pass extra profiles when the new host needs them.
-
-```sh
-sh -c "$(curl -fsSL https://raw.githubusercontent.com/SRLQNL/dotfiles/main/bootstrap.sh)" -- --profiles "steam grub-themed"
-```
-
-On x86_64 glibc machines with NVIDIA hardware, `--bootstrap` auto-selects the
-`desktop-nvidia` profile so niri/Wayland has the required driver stack. Laptop
-hardware auto-selects the `laptop` profile. Steam, RGB, and GRUB theme remain
-explicit.
-
-Preview a local checkout without making changes:
-
-```sh
-./install.sh --bootstrap --dry-run
-```
-
-Manual clone path:
-
-```sh
-sudo xbps-install -Sy git ca-certificates
-git clone https://github.com/SRLQNL/dotfiles.git ~/dotfiles
-cd ~/dotfiles
-./install.sh --bootstrap
-```
-
-### After First Login
-
-After the first successful niri login, check monitor names:
-
-```sh
-niri msg outputs
-```
-
-Then edit the generated host config if this machine needs monitor layout,
-Steam paths, GRUB theme, RGB, proxy, firewall, or SSH policy:
-
-```sh
-$EDITOR ~/dotfiles/hosts/$(hostname | cut -d. -f1)/host.env
-```
-
-Re-run the installer after edits:
-
-```sh
-cd ~/dotfiles
-./install.sh --bootstrap
-```
-
----
-
-## Structure
-
-```
-dotfiles/
-├── install.sh          # Main bootstrap: hardware detection, profiles, stow, validation
-├── profiles/           # Composable feature profiles
-│   ├── base.env        # Always loaded
-│   ├── desktop-nvidia.env
-│   ├── laptop.env
-│   ├── steam.env
-│   ├── grub-themed.env
-│   └── power-profile.env
-├── hosts/              # Per-host overrides
-│   ├── example/        # Template — copy and edit for your machine
-│   └── desktop-srl/    # Reference: NVIDIA desktop with dual DP monitors
-│
-├── home/               # Shell, git, starship
-├── desktop/            # niri, waybar, foot, mako, fuzzel, rofi, swaylock
-├── apps/               # GTK, btop, mpv, fontconfig, etc.
-├── media/              # PulseAudio/PipeWire configs
-├── bin/                # ~/.local/bin scripts
-│
-├── packages/
-│   ├── void-base.txt   # Default Void+niri package set
-│   ├── void-nvidia.txt # 32-bit NVIDIA/Vulkan libs (Steam + Proton)
-│   ├── void-gaming.txt # Steam, mono
-│   └── void-laptop.txt # Battery/power tools for laptops
-│
-├── services/           # runit-enabled.txt — services to symlink into /var/service
-├── scripts/            # Installation helpers (stow apply, GRUB, power profile, Steam)
-└── system/             # Root-level configs installed by scripts (GRUB, /etc/environment)
-```
-
----
-
-## Profiles
-
-Profiles are composable. `base` is always loaded and is the mandatory niri
-desktop stack. Optional profiles live in `hosts/<hostname>/host.env`:
-
-```sh
-PROFILES="desktop-nvidia steam grub-themed power-profile"
-```
-
-Or pass on the command line:
-```sh
-./install.sh --profiles "desktop-nvidia steam"
-# Equivalent:
-./install.sh --profiles desktop-nvidia steam
-```
-
-| Profile | What it does |
-|---------|-------------|
-| `base` | Always applied: Void+niri desktop packages, stow packages, oh-my-zsh |
-| `desktop-nvidia` | `nvidia-drm.modeset=1`, 32-bit libs, power management |
-| `laptop` | Battery tools, power-saving CPU defaults |
-| `steam` | Steam + gaming packages, configurable data paths |
-| `grub-themed` | MilkGrub theme, GRUB display mode |
-| `power-profile` | custom runit service for CPU governor and GPU power cap |
-| `rgb` | OpenRGB package and host-selected RGB service |
-
-Automatic selection during `--bootstrap`:
-
-- `laptop` is selected when a battery is detected.
-- `desktop-nvidia` is selected on NVIDIA `x86_64` glibc systems.
-- `steam`, `rgb`, and `grub-themed` are never selected automatically.
-
-Network/security toggles are not profiles, but host variables:
-
-```sh
-INSTALL_NFTABLES_CONFIG=1
-INSTALL_SSH_HARDENING=1
-```
-
-Leave them unset or `0` on a generic new machine.
-
-Package files are accumulated in `INSTALL_PACKAGES_FILE`. `profiles/base.env`
-sets the default to `packages/void-base.txt`; feature profiles append their own
-files. Host configs can override or append to the same variable:
-
-```sh
-# Replace the default package set
-INSTALL_PACKAGES_FILE="$DOTFILES_DIR/packages/void-base.txt"
-
-# Append a host-local package file
-INSTALL_PACKAGES_FILE="$INSTALL_PACKAGES_FILE $DOTFILES_DIR/hosts/$HOSTNAME_KEY/packages.txt"
-```
-
-`INSTALL_PACKAGES_EXTRA` is still accepted for older host configs, but new
-profiles and hosts should use `INSTALL_PACKAGES_FILE`.
-
----
-
-## Host Config
-
-`./install.sh --bootstrap` creates this file automatically:
-
-```sh
-hosts/<hostname>/host.env
-```
-
-It is intentionally conservative. Edit it after first login when you know the
-machine-specific values:
-
-```sh
-cd ~/dotfiles
-$EDITOR "hosts/$(hostname | cut -d. -f1)/host.env"
-```
-
-Use `hosts/example/host.env` as the full reference template.
-
-Monitor output layout is optional. If you need a fixed niri layout, create:
-
-```sh
-hosts/<hostname>/niri-outputs.kdl
-```
-
-The installer copies that file to `~/.config/niri/outputs-host.kdl`.
-
----
-
-## Manual component installation
-
-```sh
-# Local full bootstrap from an existing checkout
-./install.sh --bootstrap
-
-# Apply stow only (skip packages and system)
-./install.sh --skip-packages --skip-system
-
-# Only specific stow packages
-PACKAGES="home desktop" scripts/apply.sh
-
-# GRUB theme
-scripts/install-grub.sh
-
-# Optional clean GRUB menu; disables distro grub.d scripts only with explicit opt-in
-GRUB_INSTALL_CLEAN_MENU=1 GRUB_DISABLE_FOREIGN_SCRIPTS=1 scripts/install-grub.sh
-
-# Power profile runit service
-scripts/install-power-profile.sh
-
-# Host-specific USB keyboard/mouse boot fix for desktop-srl
-scripts/install-usb-input-power-fix.sh
-
-# Steam + Millennium
-STEAM_DATA_DIR=/your/drive/Steam scripts/install-steam-homebrew.sh
-
-# Quiet runit boot (suppress console output)
-scripts/install-runit-quiet-boot.sh
-# For non-standard /etc/runit/1 or /etc/runit/2 only:
-RUNIT_QUIET_FORCE=1 scripts/install-runit-quiet-boot.sh
-
-# Sync live system back into repo
-scripts/snapshot.sh && git -C ~/dotfiles status
-```
-
-Useful flags:
-
-| Flag | Meaning |
-|------|---------|
-| `--bootstrap` | First-run mode; creates missing `hosts/<hostname>/host.env` |
-| `--dry-run` | Print the plan without changing files or packages |
-| `--host NAME` | Use `hosts/NAME/host.env` instead of the system hostname |
-| `--profiles "..."` | Add optional profiles for this run |
-| `--skip-packages` | Do not run `xbps-install` |
-| `--skip-stow` | Do not apply home symlinks |
-| `--skip-system` | Do not install `/etc`, runit, SDDM, GRUB, or service changes |
-| `--no-host-create` | Fail if host config is missing |
-
----
-
-## Hardware-specific notes
-
-### NVIDIA (profile: desktop-nvidia)
-
-- Adds `nvidia-drm.modeset=1` to GRUB cmdline
-- Installs 32-bit NVIDIA/Vulkan libs required for Steam Proton
-- `GPU_POWER_LIMIT` (W) is applied via `nvidia-smi` in the runit service
-- Set per-host: `GPU_POWER_LIMIT=275` for RTX 3070 Ti, `150` for weaker cards
-
-### Dual-monitor desktop (hosts/desktop-srl)
-
-Two 1920×1080@144Hz DisplayPort monitors stacked vertically:
-- `DP-2` — bottom, primary, workspaces 1–5
-- `DP-1` — top
-
-USB keyboard/mouse boot reliability:
-- `hosts/desktop-srl/system/etc/udev/rules.d/99-usb-input-power.rules`
-  keeps USB hubs and the current keyboard/mouse (`258a:010c`, `046d:c08b`) in
-  `power/control=on`.
-- This is opt-in via `INSTALL_USB_INPUT_POWER_FIX=1` in `hosts/desktop-srl/host.env`.
-
-Lock behavior: top monitor disables on lock, restores on unlock.
-Configure output names via `LOCK_TOP_OUTPUT` / `LOCK_BOTTOM_OUTPUT` in `host.env`.
-
-
-### Laptop (profile: laptop)
-
-- CPU: `powersave` governor + `power` EPP
-- GPU power cap disabled
-- Extra packages: `acpi`, `tlp`
-
-### Steam (profile: steam)
-
-```sh
-# host.env — override default paths
-STEAM_DATA_DIR=/adata/Steam            # desktop-srl: separate drive
-STEAM_LIBRARY_DIR=/adata/SteamLibrary
-```
-Default: `~/.local/share/Steam`.
-
-Includes Millennium patcher (pinned to `3.0.0-beta.24`) and Steam-local fontconfig
-wrapper to avoid Steam Runtime noise with newer host fontconfig files.
-
----
-
-## Environment variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `SCREENSHOT_DIR` | `~/Pictures/Screenshots` | Where `screenshot-region` saves files |
-| `LOCK_TOP_OUTPUT` | *(empty)* | Monitor to disable during lock screen — set to your output name (e.g. `DP-1`, `eDP-1`) |
-| `LOCK_BOTTOM_OUTPUT` | *(empty)* | Secondary monitor for lock restore script — set to your output name |
-| `DOTFILES_TARGET_USER` | auto-detect | User for `plasma-app-launch` when run as root |
-| `STEAM_DATA_DIR` | `~/.local/share/Steam` | Steam data directory |
-| `STEAM_LIBRARY_DIR` | `~/.local/share/Steam/SteamLibrary` | Steam library path |
-| `GPU_POWER_LIMIT` | `150` | NVIDIA power cap in watts |
-
----
-
-## Rollback / backup
-
-`scripts/apply.sh` backs up conflicting files before stow:
-```
-~/.local/state/dotfiles/backups/YYYYMMDD-HHMMSS/
-```
-
-GRUB backup is at `/root/grub-backup-YYYYMMDD-HHMMSS/`. `scripts/install-grub.sh`
-merges managed defaults into `/etc/default/grub`; it does not replace the whole
-file or disable existing `/etc/grub.d` scripts unless explicitly requested.
-
-Restore:
-```sh
-# Dotfiles backup
-cp -a ~/.local/state/dotfiles/backups/20260507-120000/. ~/
-
-# GRUB
-sudo cp /root/grub-backup-*/grub.default /etc/default/grub
-sudo grub-mkconfig -o /boot/grub/grub.cfg
-```
-
----
-
-## Validation
-
-```sh
-# Full validation (dry-run, no changes)
-./install.sh --bootstrap --dry-run --skip-packages --skip-system
-
-# Individual checks
-niri validate --config ~/.config/niri/config.kdl
-fuzzel --check-config
-sh -n bootstrap.sh scripts/bootstrap.sh
-```
-
-Remote bootstrap dry-run test:
-
-```sh
-DOTFILES_DIR=/tmp/dotfiles-test sh -c "$(curl -fsSL https://raw.githubusercontent.com/SRLQNL/dotfiles/main/bootstrap.sh)" -- --dry-run --skip-packages --skip-system --host test-host
-```
+Если что-то сломалось — [docs/TROUBLESHOOTING.md](asahi/docs/TROUBLESHOOTING.md), затем [docs/ROLLBACK.md](asahi/docs/ROLLBACK.md).
+
+## Как устроено
+
+- **Конфиги пользователя** — пакеты GNU stow в `stow/<пакет>/`, симлинки в `$HOME` (`scripts/apply`).
+- **Внешний вид** — токены `theme/nocturne.toml` → шаблоны → конфиги (`scripts/render-theme`).
+- **Системные файлы** — только через `sudo scripts/system-apply <шаг>`: проверка, бэкап, атомарная запись.
+- **Проверка** — `scripts/check` (репозиторий) и `scripts/check --live` (живая сессия), только чтение.
+- Компоненты: niri · waybar · swaync · fuzzel · foot · hyprlock · greetd/ReGreet · tiny-dfr · PipeWire. Схема — [docs/ARCHITECTURE.md](asahi/docs/ARCHITECTURE.md).
+
+## Главные клавиши
+
+`Mod` = ⌘ Command. Все — в [docs/KEYBINDINGS.md](asahi/docs/KEYBINDINGS.md), подсказка на экране — Mod+Shift+/.
+
+| Клавиши | Действие |
+|---|---|
+| Mod+Return / Mod+E / Mod+D | Терминал / файлы / лаунчер |
+| Mod+V | История буфера обмена |
+| Mod+L | Блокировка |
+| Mod+F / Mod+Shift+F | Развернуть ↔ плавающее окно / полный экран |
+| Mod+стрелки, Mod+Ctrl+стрелки | Фокус / перемещение |
+| Mod+1…5, Mod+U/I | Рабочие столы |
+| Alt+Tab | Последние окна |
+| Mod+S / Mod+Shift+S | Скриншот области / экрана |
+| Fn (🌐) | EN ↔ RU |
+| Touch Bar | свет · ‹ › · −10 ⏮ ⏯ ⏭ +10 · звук · 🎤 DND 🔍; F1–F12 с Fn |
+
+## Документация
+
+| Файл | О чём |
+|---|---|
+| [docs/INSTALL.md](asahi/docs/INSTALL.md) | Воспроизводимая установка с нуля |
+| [docs/ARCHITECTURE.md](asahi/docs/ARCHITECTURE.md) | Компоненты, службы, потоки данных, структура репозитория |
+| [docs/KEYBINDINGS.md](asahi/docs/KEYBINDINGS.md) | Все горячие клавиши и кнопки Touch Bar |
+| [docs/TOUCHBAR.md](asahi/docs/TOUCHBAR.md) | Touch Bar: раскладка, как менять, ограничения |
+| [docs/TRACKPAD.md](asahi/docs/TRACKPAD.md) | Трекпад: fuzz, профили, защита при загрузке, диагностика |
+| [docs/AUDIO.md](asahi/docs/AUDIO.md) | Звук: фиксированный квант, что трогать нельзя |
+| [docs/MPRIS.md](asahi/docs/MPRIS.md) | Медиаклавиши и выбор плеера |
+| [docs/UI.md](asahi/docs/UI.md) | Тема Nocturne, токены, всплывающие окна и подсказки |
+| [docs/APPS.md](asahi/docs/APPS.md) | Приложения по умолчанию; Telegram, VS Code, Spotify |
+| [docs/PACKAGES.md](asahi/docs/PACKAGES.md) | Пакеты и службы |
+| [docs/PREFERENCES.md](asahi/docs/PREFERENCES.md) | Профиль предпочтений владельца |
+| [docs/DECISIONS.md](asahi/docs/DECISIONS.md) | Ключевые решения и их причины (D1–D49) |
+| [docs/LIMITATIONS.md](asahi/docs/LIMITATIONS.md) | Ограничения Apple Silicon и Asahi; реестр известных проблем |
+| [docs/TROUBLESHOOTING.md](asahi/docs/TROUBLESHOOTING.md) | Симптом → причина → что делать |
+| [docs/MAINTENANCE.md](asahi/docs/MAINTENANCE.md) | Обновления, пересборка AUR, после libjxl и ядра |
+| [docs/ROLLBACK.md](asahi/docs/ROLLBACK.md) | Восстановление и откат по уровням |
+| [docs/TESTING.md](asahi/docs/TESTING.md) | Как проверять, результаты по этапам |
+| [docs/CHANGELOG.md](asahi/docs/CHANGELOG.md) | История изменений и версии |
+| [docs/RELEASE-NOTES.md](asahi/docs/RELEASE-NOTES.md) | Примечания к выпуску `asahi-v1.0.0` |
+| [docs/stage-h/](asahi/docs/stage-h/REGISTRY.md) | Этап H: [реестр проблем](asahi/docs/stage-h/REGISTRY.md), [производительность](asahi/docs/stage-h/PERFORMANCE.md), [уборка](asahi/docs/stage-h/CLEANUP.md) |
+| [docs/stage-g/](asahi/docs/stage-g/README.md) | Этап G (история): трекпад, отзывчивость, Touch Bar, реестр интерфейсных багов |
+| [AGENTS.md](asahi/AGENTS.md) | Правила для ИИ-агентов, которые правят этот каталог |
+| `docs/research/`, `docs/*/raw/` | Исследования и сырые отчёты. Только на этой машине: в git не попадают, потому что подробно описывают её |
+
+## Ограничения
+
+Нет внешних мониторов, Touch ID, аппаратного видео и гибернации (Asahi). Touch Bar — только два слоя без
+контекстных кнопок. Telegram работает через прокладку libjxl, Spotify требует Premium. Полный список с
+обходами — [docs/LIMITATIONS.md](asahi/docs/LIMITATIONS.md).
+
+## Как менять
+
+- **Цвета, шрифты, радиусы.** Правьте `theme/nocturne.toml`, затем запустите `scripts/render-theme` ([docs/UI.md](asahi/docs/UI.md)).
+- **Хоткеи.** `stow/niri/.config/niri/binds.kdl`. niri подхватит изменения сам; проверка — `niri validate`.
+- **Touch Bar.** `system/tiny-dfr/config.toml`, затем `sudo scripts/system-apply tiny-dfr` ([docs/TOUCHBAR.md](asahi/docs/TOUCHBAR.md)).
+- **Новый конфиг приложения.** Создайте пакет `stow/<имя>/` и запустите `scripts/apply <имя>`.
+- **После любых правок:** `scripts/check`.
+
+Пуш в GitHub делает только владелец. Хук `pre-push` (`scripts/git-hooks/secret-scan`) проверяет отправляемые
+коммиты на секреты и просит ввести `push` в терминале; без терминала (агенты, скрипты) пуш запрещён.

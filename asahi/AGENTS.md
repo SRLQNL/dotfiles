@@ -59,7 +59,7 @@ The old Void/runit/NVIDIA setup outside `asahi/` is history/reference only — *
 ```
 asahi/
   AGENTS.md              this file
-  README.md              overview, quick start (Russian)
+  README.md              pointer; the overview and quick start (Russian) are the repo root README.md
   theme/nocturne.toml    design tokens (colours, fonts, radii, popup_alpha)  ← single source of truth
   theme/templates/       <stow-pkg>/<path>.tmpl → rendered into stow/<stow-pkg>/<path>
                          (_system/ → system/greetd/)

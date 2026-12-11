@@ -1,8 +1,8 @@
 # dotfiles
 
-> **Текущая среда: [`asahi/`](asahi/README.md)** — niri на MacBook Pro 13″ M1 (Arch Linux ARM + Asahi ALARM),
-> выпуск `asahi-v1.0.0`. Всё ниже и вне `asahi/` — прежняя среда на Void Linux + NVIDIA: она хранится как история
-> и источник предпочтений владельца; её установщики на Mac не запускать.
+> **Прежняя среда.** Здесь описана старая среда на Void Linux + NVIDIA; она хранится как история и источник
+> предпочтений владельца. Текущая среда — [README.md](README.md) (каталог [`asahi/`](asahi/)). Эти установщики
+> на Mac не запускать.
 
 Переносимые dotfiles для Void Linux + niri Wayland desktop.
 Управляются через [GNU Stow](https://www.gnu.org/software/stow/).
