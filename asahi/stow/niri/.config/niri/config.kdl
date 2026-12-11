@@ -51,6 +51,13 @@ gestures {
     }
 }
 
+// No primary selection (owner, Stage I): selecting text no longer fills a second clipboard, and a
+// middle click (3-finger press on the trackpad) no longer pastes anywhere. Ctrl+C/V and the
+// clipboard history (cliphist, regular clipboard only) are unaffected.
+clipboard {
+    disable-primary
+}
+
 hotkey-overlay {
     skip-at-startup
 }

@@ -21,7 +21,7 @@ input {
     // The dead-zone fix is not here but in udev: asahi/system/udev/hwdb.d/61-asahi-trackpad.hwdb.
     // Same values as trackpad-profiles/2-precise.kdl, the owner's pick after the Stage G A/B.
     touchpad {
-        tap
+        // No tap-to-click: only a real press clicks (owner, Stage I). No `tap` here or in the profiles.
         dwt                       // ignore the trackpad while typing
         natural-scroll
         click-method "clickfinger" // 2-finger click = right, 3-finger = middle (macOS-like)

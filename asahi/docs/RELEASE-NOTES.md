@@ -11,7 +11,7 @@
 Контекстная Touch Bar на личном форке tiny-dfr: свой слой у браузера, терминала (с Claude Code), Telegram, Thunar,
 VS Code, LibreOffice, mpv и Spotifast; справа «Сейчас играет», яркость и громкость с ползунками, ⏯ и «‹» с полной
 системной панелью; значки ▶/⏸, микрофона и DND живые. Форк ставится `sudo scripts/system-apply touchbar` и снимается
-`touchbar-off` (пакетный tiny-dfr и конфиг этапа H не тронуты). Подробно — `TOUCHBAR.md`, решения D50–D55.
+`touchbar-off` (пакетный tiny-dfr и конфиг этапа H не тронуты). Подробно — `TOUCHBAR.md`, решения D50–D56.
 Тег (например `asahi-v1.1.0`) ставит владелец.
 
 ## Главное

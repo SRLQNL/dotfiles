@@ -10,7 +10,9 @@
 |---|---|---|---|
 | udev / hwdb | fuzz 1 вместо стандартного: libinput не включает мёртвую зону 0,25 мм через ~50 мс после касания | `system/udev/hwdb.d/61-asahi-trackpad.hwdb` → `/etc/udev/hwdb.d/` | D27 |
 | Загрузка | `asahi-trackpad-fuzz.service` до greetd проверяет, что fuzz применился, и повторяет событие udev до 5 раз | `system/systemd/system/asahi-trackpad-fuzz.service`, `system/libexec/asahi-trackpad-fuzz` | D47 |
-| niri | tap, dwt (игнор во время набора), natural-scroll, clickfinger (2 пальца — правый клик, 3 — средний) | `stow/niri/.config/niri/hardware.kdl` | этап B |
+| niri | **без касания-клика** (клик только нажатием, этап I), dwt (игнор во время набора), natural-scroll, clickfinger (нажатие 2 пальцами — правый клик, 3 — средний) | `stow/niri/.config/niri/hardware.kdl` и профили | этап B, D56 |
+| niri | **без primary selection**: выделение не попадает во второй буфер, средний клик (нажатие 3 пальцами) ничего не вставляет; Ctrl+C/V и история буфера работают | `clipboard { disable-primary }` в `config.kdl` | D56 |
+| niri | Жесты 3 пальцами (колонки, столы) и 4 пальцами вверх (обзор) встроены в niri 26.04 и конфигом не отключаются. Горячие углы выключены | — | D56 |
 | Профиль | `accel-profile`, `accel-speed`, `scroll-factor` | `trackpad-profiles/*.kdl`, активный — симлинк `~/.config/niri/trackpad.kdl` | D28 |
 | foot | прокрутка ×2,5 (у foot нет инерции) | `rules.kdl` | D28 |
 

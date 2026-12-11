@@ -65,7 +65,7 @@ MacBook Pro 13″ M1 2020 (J293), Arch Linux ARM + Asahi ALARM, BTRFS (`@`, `@ho
 | Шрифты | Geist / Geist Mono, Symbols Nerd Font, Noto (эмодзи, CJK) | `look/.config/fontconfig/fonts.conf` |
 | Иконки и курсор | Papirus-Dark-Violet (своя тема поверх Papirus), phinger-cursors-light 24 | `scripts/make-icon-theme`, `look/.icons/default` |
 | Всплывающие окна | Подсказки waybar, GTK 3 и GTK 4 — один стиль; фон 0,99 против чёрных углов (D41, `UI.md`) | токен `popup_alpha` |
-| Touch Bar | личный форк tiny-dfr-nocturne (служба `tiny-dfr` через drop-in) + агент `touchbar-agent`: слои по приложениям, «Сейчас играет», ползунки (D50–D55, `TOUCHBAR.md`) | `system/touchbar/` → `/etc/tiny-dfr-nocturne/`, drop-in; агент в stow `niri` и `session`; пакетный конфиг `system/tiny-dfr/` остаётся для отката |
+| Touch Bar | личный форк tiny-dfr-nocturne (служба `tiny-dfr` через drop-in) + агент `touchbar-agent`: слои по приложениям, «Сейчас играет», ползунки (D50–D56, `TOUCHBAR.md`) | `system/touchbar/` → `/etc/tiny-dfr-nocturne/`, drop-in; агент в stow `niri` и `session`; пакетный конфиг `system/tiny-dfr/` остаётся для отката |
 | Офис | LibreOffice (fresh, GTK3), проверка орфографии RU/EN | — |
 | Приложения владельца | Telegram (прокладка libjxl, D44), VS Code, Spotifast + Soloist (`APPS.md`) | `apps/.local/bin/telegram-compat`, переопределения `.desktop` и D-Bus |
 | Обои | awww + выбор в fuzzel, состояние в `~/.local/state/niri/` (`current-wallpaper` — ссылка для hyprlock) | `scripts/{set,load}_wallpaper.sh` |
