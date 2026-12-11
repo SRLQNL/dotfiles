@@ -25,12 +25,20 @@ binds {
     XF86AudioLowerVolume allow-when-locked=true { spawn-sh "~/.config/niri/scripts/osd.sh volume down"; }
     XF86AudioMute        allow-when-locked=true { spawn-sh "~/.config/niri/scripts/osd.sh volume mute"; }
     XF86AudioMicMute     allow-when-locked=true { spawn-sh "~/.config/niri/scripts/osd.sh mic mute"; }
-    XF86AudioPlay        allow-when-locked=true { spawn-sh "playerctl play-pause"; }
+    // media.sh picks the player: the one that is playing (music before a browser video), else the
+    // one the key paused last, else the most recent paused one with a title. Plain playerctl would
+    // follow whichever player last changed any property (a paused YouTube tab steals the keys).
+    XF86AudioPlay        allow-when-locked=true { spawn-sh "~/.config/niri/scripts/media.sh play-pause"; }
     // Shift+play/pause and some Bluetooth headsets send Pause.
-    XF86AudioPause       allow-when-locked=true { spawn-sh "playerctl pause"; }
-    XF86AudioStop        allow-when-locked=true { spawn-sh "playerctl stop"; }
-    XF86AudioPrev        allow-when-locked=true { spawn-sh "playerctl previous"; }
-    XF86AudioNext        allow-when-locked=true { spawn-sh "playerctl next"; }
+    XF86AudioPause       allow-when-locked=true { spawn-sh "~/.config/niri/scripts/media.sh pause"; }
+    XF86AudioStop        allow-when-locked=true { spawn-sh "~/.config/niri/scripts/media.sh stop"; }
+    XF86AudioPrev        allow-when-locked=true { spawn-sh "~/.config/niri/scripts/media.sh previous"; }
+    XF86AudioNext        allow-when-locked=true { spawn-sh "~/.config/niri/scripts/media.sh next"; }
+    // Touch Bar seek keys (KEY_REWIND / KEY_FASTFORWARD) and headsets that send them: ∓10 s.
+    XF86AudioRewind      allow-when-locked=true { spawn-sh "~/.config/niri/scripts/media.sh seek -10"; }
+    XF86AudioForward     allow-when-locked=true { spawn-sh "~/.config/niri/scripts/media.sh seek +10"; }
+    // Touch Bar DND key (KEY_DO_NOT_DISTURB): toggles swaync's Do Not Disturb (bell in waybar shows it).
+    XF86DoNotDisturb     repeat=false { spawn-sh "swaync-client -d -sw"; }
 
     // ---- Overview & windows ----
     Mod+O repeat=false { toggle-overview; }

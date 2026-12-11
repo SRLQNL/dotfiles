@@ -24,23 +24,36 @@ FontTemplate = "Geist:medium"
 AdaptiveBrightness = true
 ActiveBrightness = 112
 
-# Default layer, grouped like macOS (owner's choice, Stage G): screen and keyboard light |
-# media | volume | mic, search. The same 12 functions and key codes as the shipped layer;
-# { Stretch = 1 } alone is an empty gap. 15 slots: ~117 px per button.
+# Default layer, grouped like macOS (Stage G groups + Stage H additions): screen and keyboard
+# light | back, forward | seek, media, seek | volume | mic, Do Not Disturb, search.
+# Buttons are Stretch = 2 and gaps Stretch = 1, so a gap is half a button: 17 buttons + 4 gaps =
+# 38 slots, ~89 px per button (was 15 buttons-or-gaps of ~117 px). Text labels use FontTemplate.
+#   ‹ ›      Alt+Left / Alt+Right: back / forward in Firefox, Thunar and most GTK apps
+#            (no niri bind on them; elsewhere they only move the cursor by a word).
+#   −10 +10  KEY_REWIND / KEY_FASTFORWARD -> XF86AudioRewind / XF86AudioForward -> niri binds ->
+#            media.sh seek -10 / +10 on the player media.sh picks.
+#   DND      KEY_DO_NOT_DISTURB -> XF86DoNotDisturb -> niri bind -> swaync-client -d (bell in waybar).
+# All other buttons send the same key codes as before (binds in binds.kdl / hardware.kdl).
 MediaLayerKeys = [
-    { Icon = "brightness_low",  Action = "BrightnessDown" },
-    { Icon = "brightness_high", Action = "BrightnessUp"   },
-    { Icon = "backlight_low",   Action = "IllumDown"      },
-    { Icon = "backlight_high",  Action = "IllumUp"        },
+    { Icon = "brightness_low",  Action = "BrightnessDown", Stretch = 2 },
+    { Icon = "brightness_high", Action = "BrightnessUp",   Stretch = 2 },
+    { Icon = "backlight_low",   Action = "IllumDown",      Stretch = 2 },
+    { Icon = "backlight_high",  Action = "IllumUp",        Stretch = 2 },
     { Stretch = 1 },
-    { Icon = "fast_rewind",     Action = "PreviousSong"   },
-    { Icon = "play_pause",      Action = "PlayPause"      },
-    { Icon = "fast_forward",    Action = "NextSong"       },
+    { Text = "‹",               Action = ["LeftAlt", "Left"],  Stretch = 2 },
+    { Text = "›",               Action = ["LeftAlt", "Right"], Stretch = 2 },
     { Stretch = 1 },
-    { Icon = "volume_off",      Action = "Mute"           },
-    { Icon = "volume_down",     Action = "VolumeDown"     },
-    { Icon = "volume_up",       Action = "VolumeUp"       },
+    { Text = "−10",             Action = "Rewind",         Stretch = 2 },
+    { Icon = "fast_rewind",     Action = "PreviousSong",   Stretch = 2 },
+    { Icon = "play_pause",      Action = "PlayPause",      Stretch = 2 },
+    { Icon = "fast_forward",    Action = "NextSong",       Stretch = 2 },
+    { Text = "+10",             Action = "FastForward",    Stretch = 2 },
     { Stretch = 1 },
-    { Icon = "mic_off",         Action = "MicMute"        },
-    { Icon = "search",          Action = "Search"         }
+    { Icon = "volume_off",      Action = "Mute",           Stretch = 2 },
+    { Icon = "volume_down",     Action = "VolumeDown",     Stretch = 2 },
+    { Icon = "volume_up",       Action = "VolumeUp",       Stretch = 2 },
+    { Stretch = 1 },
+    { Icon = "mic_off",         Action = "MicMute",        Stretch = 2 },
+    { Text = "DND",             Action = "DoNotDisturb",   Stretch = 2 },
+    { Icon = "search",          Action = "Search",         Stretch = 2 }
 ]
