@@ -64,7 +64,7 @@ while IFS= read -r -d '' f; do
     head -1 "$f" | grep -qE '^#!.*(ba)?sh' || continue
     try "bash -n ${f#$ASAHI/}" bash -n "$f"
     [[ -x "$f" ]] || bad "${f#$ASAHI/} not executable"
-done < <(find "$ASAHI/scripts" "$STOW" -type f ! -name '*.tmpl' -print0)
+done < <(find "$ASAHI/scripts" "$STOW" "$ASAHI/system/libexec" -type f ! -name '*.tmpl' -print0)
 if command -v shellcheck >/dev/null; then :; else warn "shellcheck not installed (pacman -S shellcheck for deeper checks)"; fi
 for f in "$STOW"/shell/.zshrc "$STOW"/shell/.zprofile; do [[ -f "$f" ]] && try "zsh -n ${f#$ASAHI/}" zsh -n "$f"; done
 while IFS= read -r -d '' f; do
@@ -98,7 +98,7 @@ if [[ -f "$ASAHI/system/tiny-dfr/config.toml" ]]; then
     else bad "tiny-dfr validator not found in scripts/system-apply"; fi
 fi
 f="$ASAHI/system/udev/hwdb.d/61-asahi-trackpad.hwdb"
-[[ -f "$f" ]] && { grep -qx 'evdev:input:b001Cv05ACp0341\*' "$f" && grep -qx ' EVDEV_ABS_35=:::1' "$f" && grep -qx ' EVDEV_ABS_36=:::1' "$f"; } \
+[[ -f "$f" ]] && { grep -qxF 'evdev:input:b001Cv05ACp0341e*-e0,1,3,*' "$f" && grep -qx ' EVDEV_ABS_35=:::1' "$f" && grep -qx ' EVDEV_ABS_36=:::1' "$f"; } \
     && ok "trackpad hwdb (fuzz 1: no wobble dead zone)" || bad "system/udev/hwdb.d/61-asahi-trackpad.hwdb missing or changed"
 [[ -f "$STOW/look/.config/fontconfig/fonts.conf" ]] && try "fontconfig XML well-formed" python3 -I -c 'import sys,xml.dom.minidom as m; m.parse(sys.argv[1])' "$STOW/look/.config/fontconfig/fonts.conf"
 f="$STOW/session/.config/systemd/user/niri.service.d/50-uclamp.conf"
@@ -153,7 +153,11 @@ if ((LIVE)); then
         && ok "lock screen wallpaper link" || warn "~/.local/state/niri/current-wallpaper missing (load_wallpaper.sh creates it)"
     for u in waybar swaync nm-applet polkit-gnome cliphist wl-clip-persist awww float-center swayidle upower-activate; do
         systemctl --user -q is-enabled "$u.service" 2>/dev/null || { bad "$u.service not enabled"; continue; }
-        systemctl --user -q is-active "$u.service" && ok "$u.service active" || warn "$u.service enabled but not running (re-login starts it)"
+        if systemctl --user -q is-active "$u.service"; then ok "$u.service active"
+        elif [[ $u == swayidle ]]; then
+            # swayidle is the only thing that locks before sleep: down = suspends unlocked (Stage H SR-01)
+            bad "swayidle.service not running: no idle lock and NO lock before sleep (systemctl --user start swayidle)"
+        else warn "$u.service enabled but not running (re-login starts it)"; fi
     done
     failed=$(systemctl --user --failed --no-legend --plain | awk '{print $1}' | xargs)
     [[ -z "$failed" ]] && ok "no failed user units" || bad "failed user units: $failed"
@@ -164,7 +168,10 @@ if ((LIVE)); then
     tp=""; for d in /sys/class/input/event*; do [[ "$(cat "$d/device/name" 2>/dev/null)" == "Apple SPI Trackpad" ]] && tp=$d; done
     if [[ -n "$tp" ]]; then
         udevadm info -q property "$tp" | grep -qx 'LIBINPUT_FUZZ_35=1' \
-            && ok "trackpad fuzz 1 applied (no wobble hysteresis)" || warn "trackpad hwdb not applied (sudo scripts/system-apply trackpad)"
+            && ok "trackpad fuzz 1 applied (no wobble hysteresis)" \
+            || warn "trackpad LIBINPUT_FUZZ_35 missing: hwdb not applied or the boot-time open timed out (sudo scripts/system-apply trackpad-guard trackpad-replug)"
+        systemctl -q is-enabled asahi-trackpad-fuzz.service 2>/dev/null && ok "trackpad boot guard enabled (asahi-trackpad-fuzz.service)" \
+            || warn "trackpad boot guard not installed (sudo scripts/system-apply trackpad-guard)"
     else warn "Apple SPI Trackpad not found"; fi
     l=$(readlink "$HOME/.config/niri/trackpad.kdl" 2>/dev/null || true)
     [[ -z "$l" || -e "$HOME/.config/niri/trackpad.kdl" ]] && ok "trackpad profile: $(n=${l##*/}; echo "${n:-none (hardware.kdl defaults)}")" \
@@ -177,10 +184,14 @@ if ((LIVE)); then
         if [[ "$m" == 512 ]]; then
             chrt -p "$npid" | grep -q RESET_ON_FORK && ok "niri main thread has SCHED_RESET_ON_FORK (children do not inherit uclamp)" \
                 || bad "niri lacks SCHED_RESET_ON_FORK: programs it starts inherit uclamp.min 512 (chrt -o -R -p 0 $npid)"
-            inh=0; for c in $(pgrep -P "$npid"); do
-                [[ "$(uclampset -p "$c" 2>/dev/null | sed -n 's/.*min: \([0-9]*\).*/\1/p')" == 512 ]] && inh=$((inh + 1)); done
-            ((inh == 0)) && ok "no child of niri inherited uclamp.min 512" \
-                || warn "$inh children of niri still have uclamp.min 512 (inherited before the fix; gone when they restart)"
+            # niri double-forks what it spawns (pgrep -P niri is empty): look at every thread of every
+            # process in the user's session instead, niri's own worker threads included
+            # one pass over /proc/<pid>/task/<tid>/sched ("uclamp.min : N"); other users' tasks are unreadable
+            read -r seen inh < <(grep -H '^uclamp\.min ' /proc/[0-9]*/task/[0-9]*/sched 2>/dev/null \
+                | awk -F'[/: ]+' -v np="$npid" '$5 != np { s++; if ($NF == 512) i++ } END { print s+0, i+0 }')
+            if ((seen == 0)); then warn "uclamp inheritance not checked (no readable threads)"
+            elif ((inh == 0)); then ok "no other thread inherited uclamp.min 512 ($seen threads of the session checked)"
+            else warn "$inh threads besides niri's main thread have uclamp.min 512 (inherited; gone when they restart)"; fi
         fi
     fi
 
@@ -188,7 +199,19 @@ if ((LIVE)); then
     systemctl -q is-active speakersafetyd.service && ok "speakersafetyd active" || bad "speakersafetyd NOT active"
     systemctl -q is-active tiny-dfr.service && ok "tiny-dfr active" || bad "tiny-dfr not active"
     journalctl -b -u tiny-dfr --no-pager -q 2>/dev/null | grep -qi panic && warn "tiny-dfr panicked during this boot" || ok "tiny-dfr: no panics this boot"
-    swapon --show=NAME --noheadings | grep -q zram0 && ok "zram swap active" || warn "zram swap not active"
+    # speakersafetyd 2.0.1 panics ("Invalid sample rate") on the first resume of every boot and is
+    # restarted after 1 s in cold-boot mode: known upstream bug, see docs/LIMITATIONS.md (Stage H SR-02)
+    n=$(journalctl -b -u speakersafetyd --no-pager -q -o cat 2>/dev/null | grep -c 'panicked' || true)
+    ((n == 0)) && ok "speakersafetyd: no panics this boot" \
+        || warn "speakersafetyd panicked $n× this boot (restarted by systemd; known resume bug — docs/LIMITATIONS.md, SR-02)"
+    grep -qx 'deny = 5' /etc/security/faillock.conf 2>/dev/null && grep -qx 'unlock_time = 60' /etc/security/faillock.conf \
+        && ok "faillock: 5 tries / 60 s lock-out" || warn "faillock still at the stock 3 tries / 10 min (sudo scripts/system-apply faillock)"
+    if swapon --show=NAME --noheadings | grep -q zram0; then
+        zs=$(swapon --show=NAME,SIZE --bytes --noheadings | awk '$1=="/dev/zram0"{print $2}')
+        mt=$(awk '/^MemTotal:/{print $2 * 1024}' /proc/meminfo)
+        if ((zs * 10 >= mt * 9)); then ok "zram swap active ($((zs >> 20)) MiB = RAM)"
+        else warn "zram swap is $((zs >> 20)) MiB, config wants RAM size (sudo scripts/system-apply zram, then reboot)"; fi
+    else warn "zram swap not active"; fi
     systemctl -q is-enabled systemd-networkd.service 2>/dev/null && warn "systemd-networkd enabled next to NetworkManager" || ok "NetworkManager is the only network manager"
     systemctl -q is-active happd.service && ok "happd (VPN) active" || warn "happd not active"
 fi

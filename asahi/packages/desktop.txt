@@ -14,6 +14,11 @@ gnome-keyring
 greetd
 greetd-regreet
 zram-generator
+rtkit                   # realtime priority for PipeWire threads (Stage D; was installed, now listed)
+wireless-regdb          # Wi-Fi regulatory database (kernel loads regulatory.db; Stage D)
+xdg-user-dirs           # English XDG folders (user-dirs.conf enabled=False, PREFERENCES)
+xdg-utils               # xdg-open / xdg-mime for mimeapps.list
+xcb-util-cursor         # Qt xcb platform plugin needs it (Happ fallback, xwayland-satellite)
 
 # shell chrome
 waybar
@@ -27,6 +32,8 @@ wl-clipboard
 wl-clip-persist
 brightnessctl          # panel + keyboard backlight (via logind, no video group)
 playerctl
+mpv-mpris               # mpv as an MPRIS player: media keys, Touch Bar, waybar/swaync widgets (Stage H)
+wtype                   # synthetic key input for scripts (Stage H menus/media helpers)
 libnotify
 network-manager-applet
 nm-connection-editor
@@ -34,6 +41,7 @@ blueman
 gawk                    # clipboard thumbnails in fuzzel-menu.sh
 jq                      # niri IPC in scripts
 python                  # float-center-daemon, render-theme
+python-gobject          # clip-thumb and other GI-based helper scripts
 
 # apps
 foot
@@ -54,6 +62,14 @@ libreoffice-fresh       # office suite (GTK3 VCL on Wayland); installed at the o
 libreoffice-fresh-ru    # Russian UI and help
 hunspell-ru             # spell check RU/EN (LibreOffice, Firefox, GTK apps via enchant)
 hunspell-en_us
+
+# owner apps (personal choice, not needed by the desktop itself; skip them for a generic install)
+telegram-desktop        # ALARM 7.4.1-2 is linked against libjxl.so.0.12, extra ships 0.13: it starts only
+                        # through the tracked wrapper stow/apps/.local/bin/telegram-compat (Stage H, 05-apps).
+                        # Remove the wrapper once `readelf -d /usr/bin/Telegram | grep libjxl` shows 0.13
+                        # (i.e. ALARM rebuilt telegram-desktop); re-check after every pacman -Syu.
+# VS Code: visual-studio-code-bin (AUR, Microsoft binary) — see packages/aur.txt.
+# Spotify: no official aarch64 client; the replacement is still to be decided (Stage H, 06-spotify).
 
 # terminal & cli
 zsh

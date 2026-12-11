@@ -4,3 +4,8 @@
 otf-geist               # Geist (UI font), from vercel/geist-font release
 otf-geist-mono          # Geist Mono (terminal font)
 phinger-cursors         # cursor theme phinger-cursors-light
+
+# Binary AUR package (exception to the "no binaries" rule above, owner's app): repackages
+# Microsoft's official arm64 build of VS Code. Proprietary, telemetry on by default, updated only
+# when the AUR maintainer bumps it. Review the PKGBUILD (source URL must be update.code.visualstudio.com).
+visual-studio-code-bin  # VS Code (owner app); keyring: ~/.vscode/argv.json "password-store": "gnome-libsecret"

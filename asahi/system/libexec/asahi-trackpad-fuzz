@@ -1,0 +1,36 @@
+#!/bin/bash
+# /usr/local/libexec/asahi-trackpad-fuzz — boot guard for the trackpad fuzz fix (Stage G TP-1, Stage H).
+# Installed and enabled by: sudo scripts/system-apply trackpad-guard   (unit asahi-trackpad-fuzz.service)
+#
+# The hwdb file 61-asahi-trackpad.hwdb gives the "Apple SPI Trackpad" EVDEV_ABS_35/36=:::1. On each
+# add/change event 60-evdev.rules (IMPORT builtin "keyboard") writes that fuzz into the kernel,
+# 90-libinput-fuzz-override.rules (IMPORT libinput-fuzz-extract) copies it to LIBINPUT_FUZZ_35/36 and
+# RUN libinput-fuzz-to-zero resets the kernel value. On 2026-12-11 the builtin could not open the SPI
+# device at boot ("Failed to open device '/dev/input/event2': Connection timed out"), so
+# LIBINPUT_FUZZ_* was never set and libinput ran with the 0.25 mm dead zone again. Because 60 re-applies
+# the hwdb fuzz first, a later change event redoes the whole chain; this script does that, before
+# the greeter and the session start. It only ever touches the trackpad node and never fails the boot.
+set -u
+say() { printf '%s\n' "$*"; }
+node=""
+for _ in $(seq 40); do                       # the SPI trackpad may appear a little late: wait <= 10 s
+    for d in /sys/class/input/event*; do
+        [[ "$(cat "$d/device/name" 2>/dev/null)" == "Apple SPI Trackpad" ]] && { node=$d; break 2; }
+    done
+    sleep 0.25
+done
+[[ -n $node ]] || { say "no 'Apple SPI Trackpad' input device after 10 s; nothing to do"; exit 0; }
+has_fuzz() { udevadm info -q property "$node" 2>/dev/null | grep -qx 'LIBINPUT_FUZZ_35=1'; }
+udevadm wait --initialized=true --settle --timeout=10 "$node" >/dev/null 2>&1 || say "udev not settled for $node after 10 s; checking anyway"
+if has_fuzz; then say "${node##*/}: LIBINPUT_FUZZ_35/36=1 present, nothing to do"; exit 0; fi
+if ! udevadm info -q property "$node" | grep -qx 'EVDEV_ABS_35=:::1'; then
+    say "${node##*/}: no EVDEV_ABS_35 from hwdb (61-asahi-trackpad.hwdb missing?); not retrying"; exit 0
+fi
+for try in 1 2 3 4 5; do
+    say "${node##*/}: LIBINPUT_FUZZ_35 missing (open timed out at boot?) — change event, try $try"
+    udevadm trigger --action=change --settle "$node" 2>&1
+    if has_fuzz; then say "${node##*/}: LIBINPUT_FUZZ_35/36=1 restored on try $try"; exit 0; fi
+    sleep 1
+done
+say "${node##*/}: fuzz NOT restored after 5 tries; libinput keeps its 0.25 mm dead zone this boot (fix: sudo scripts/system-apply trackpad-replug, or log out and back in after a later 'udevadm trigger')"
+exit 0

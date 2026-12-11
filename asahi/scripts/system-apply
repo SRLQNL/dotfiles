@@ -3,7 +3,9 @@
 #
 # Steps (each is idempotent, backs up what it replaces, validates and rolls back on failure):
 #   tiny-dfr     /etc/tiny-dfr/config.toml (media layer default, pixel shift, no outlines, brightness cap)
-#   zram         /etc/systemd/zram-generator.conf + start zram swap
+#   zram         /etc/systemd/zram-generator.conf + start zram swap (a new size applies after reboot)
+#   faillock     /etc/security/faillock.conf: lock-out after 5 failed logins for 60 s (stock: 3 / 600 s);
+#                PAM stacks untouched
 #   network      disable systemd-networkd (+socket, wait-online); NetworkManager stays the only manager
 #   bluetooth    enable + start bluetooth.service
 #   keyring      pam_gnome_keyring in /etc/pam.d/login and /etc/pam.d/greetd (unlock keyring at login)
@@ -14,9 +16,14 @@
 #   backgrounds  /usr/share/backgrounds/nocturne/*.png (readable by the greeter user)
 #   trackpad     /etc/udev/hwdb.d/61-asahi-trackpad.hwdb (fuzz 1 on the trackpad's MT axes, so
 #                libinput's 0.25 mm hysteresis dead zone never switches on), hwdb update, udev
-#                change event. The running niri picks it up after `trackpad-replug` or a re-login.
-#   trackpad-replug  synthetic udev remove+add of the trackpad only: niri and tiny-dfr re-open it
-#                and re-read its udev properties without a re-login (the pad is gone for ~1 s)
+#                change event, + trackpad-guard. The running niri picks it up after `trackpad-replug`
+#                or a re-login.
+#   trackpad-guard  /usr/local/libexec/asahi-trackpad-fuzz + asahi-trackpad-fuzz.service (enabled):
+#                at boot, before the greeter, re-runs the udev change event if the trackpad came up
+#                without LIBINPUT_FUZZ_35 (boot-time open of the SPI device timed out, 2026-12-11)
+#   trackpad-replug  synthetic udev remove+add of the trackpad only, so niri (and tiny-dfr) re-open it
+#                with fresh udev properties without a re-login; the pad is gone for ~1 s per try,
+#                the keyboard is not touched; retried until LIBINPUT_FUZZ_35=1 (max 3), else advice
 #   greeter      install greetd/ReGreet files into /etc/greetd (does NOT enable greetd)
 #   greetd-enable   enable greetd for the NEXT boot (never started from inside a running session)
 #   greetd-disable  back to text login on tty1
@@ -36,7 +43,7 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 BK="/var/backups/asahi-dotfiles/$STAMP"
 
 [[ $EUID -eq 0 ]] || { echo "system-apply: run with sudo" >&2; exit 1; }
-(($#)) || { sed -n '2,29p' "$0"; exit 2; }
+(($#)) || { sed -n '2,36p' "$0"; exit 2; }
 WORK=$(mktemp -d /run/asahi-system-apply.XXXXXX)      # root-owned, 0700
 trap 'rm -rf -- "$WORK"' EXIT
 
@@ -93,6 +100,10 @@ for k, v in new.items():
 # key names the shipped config uses: they are known-good serde names of input_linux::Key.
 known = {a for layer in ("MediaLayerKeys", "PrimaryLayerKeys") for b in base[layer]
          for a in ([b["Action"]] if isinstance(b.get("Action"), str) else b.get("Action", []))}
+# Plus the keys of the Stage H media layer (back/forward, seek, DND). input_linux 0.7.1 Key variants;
+# serde name = variant name (keys.rs:15, 74, 125-126, 219, 271, 804); tiny-dfr 0.3.7 builds it with
+# features = ["serde"] (Cargo.toml:19) and takes a string or an array (config.rs:40-65, 78).
+known |= {"LeftAlt", "Left", "Right", "Rewind", "FastForward", "DoNotDisturb"}
 fields = {"Icon", "Svg", "Text", "Theme", "Time", "Battery", "Locale", "Action", "Stretch"}
 for layer in ("MediaLayerKeys", "PrimaryLayerKeys"):
     if layer not in new:
@@ -133,13 +144,42 @@ EOF
 }
 
 step_zram() {
-    local src; src=$(stage "$SYS/systemd/zram-generator.conf")
+    local src gen=/usr/lib/systemd/system-generators/zram-generator
+    src=$(stage "$SYS/systemd/zram-generator.conf")
+    # dry-run the generator on the staged file: it must produce a zram0 swap unit
+    mkdir -p "$WORK/zg/etc/systemd" "$WORK/zg/proc" "$WORK/zg-out"
+    cp -- "$src" "$WORK/zg/etc/systemd/zram-generator.conf"; cp /proc/meminfo "$WORK/zg/proc/meminfo"
+    ZRAM_GENERATOR_ROOT="$WORK/zg" "$gen" "$WORK/zg-out" >/dev/null 2>&1 && [[ -f "$WORK/zg-out/dev-zram0.swap" ]] \
+        || fail "zram-generator rejects system/systemd/zram-generator.conf — nothing installed"
     install_file "$src" /etc/systemd/zram-generator.conf 644
     systemctl daemon-reload
     # the swap unit is activated asynchronously after the device is formatted: start it explicitly
+    # (a no-op when zram0 is already in use; a running swap device is never resized or swapped off)
     systemctl start systemd-zram-setup@zram0.service dev-zram0.swap
     swapon --show=NAME,SIZE,PRIO | grep -q zram0 || fail "zram0 swap not active"
-    say "zram swap: $(swapon --show=NAME,SIZE,PRIO --noheadings | grep zram0)"
+    say "zram swap now: $(swapon --show=NAME,SIZE,PRIO --noheadings | grep zram0)"
+    ((CHANGED)) && say "new zram size takes effect after the next reboot"
+    return 0
+}
+
+step_faillock() {
+    local src dst=/etc/security/faillock.conf k v
+    src=$(stage "$SYS/security/faillock.conf")
+    # only known keys with sane values: a typo is ignored by pam_faillock (falls back to defaults)
+    while read -r k _ v; do
+        case "$k" in
+            deny|unlock_time|fail_interval|root_unlock_time) [[ $v =~ ^[0-9]+$ ]] || fail "faillock.conf: $k needs a number" ;;
+            dir) [[ $v == /* ]] || fail "faillock.conf: dir must be absolute" ;;
+            audit|silent|no_log_info|local_users_only|even_deny_root|admin_group) ;;
+            *) fail "faillock.conf: unknown key '$k'" ;;
+        esac
+    done < <(grep -vE '^[[:space:]]*(#|$)' "$src")
+    grep -qx 'deny = 5' "$src" && grep -qx 'unlock_time = 60' "$src" || fail "faillock.conf: expected deny = 5 / unlock_time = 60"
+    install_file "$src" "$dst" 644
+    # pam_faillock reads the file at every authentication: nothing to restart. Smoke test: the
+    # faillock tool still reads the tally directory.
+    faillock --user "${SUDO_USER:-root}" >/dev/null || { restore "$dst"; fail "faillock tool failed — restored"; }
+    say "faillock: $(grep -E '^(deny|unlock_time)' "$dst" | paste -sd' ') (in effect for the next login attempt)"
 }
 
 step_network() {
@@ -212,11 +252,12 @@ trackpad_node() { # prints /sys/class/input/eventN of the internal trackpad (by 
 step_trackpad() {
     local dst=/etc/udev/hwdb.d/61-asahi-trackpad.hwdb src node
     src=$(stage "$SYS/udev/hwdb.d/61-asahi-trackpad.hwdb")
-    grep -q '^evdev:input:b001Cv05ACp0341\*$' "$src" || fail "hwdb file lost its match line"
+    grep -qxF 'evdev:input:b001Cv05ACp0341e*-e0,1,3,*' "$src" || fail "hwdb file lost its match line"
     node=$(trackpad_node) || fail "no 'Apple SPI Trackpad' input device found; nothing installed"
     install_file "$src" "$dst" 644
     if ((CHANGED == 0)) && udevadm info -q property "$node" | grep -qx 'LIBINPUT_FUZZ_35=1'; then
-        return 0    # same file, already in effect: no hwdb rebuild, no udev event
+        step_trackpad_guard   # same file, already in effect: no hwdb rebuild, no udev event
+        return 0
     fi
     systemd-hwdb update || { restore "$dst"; systemd-hwdb update; fail "systemd-hwdb update failed — restored"; }
     udevadm trigger --action=change --settle "$node"
@@ -227,15 +268,52 @@ step_trackpad() {
         restore "$dst"; systemd-hwdb update; udevadm trigger --action=change --settle "$node"
         fail "hwdb override did not apply; see: udevadm test $node"
     fi
+    step_trackpad_guard
     say "the running niri still uses the old properties: reboot or re-login (tested), or 'trackpad-replug'"
 }
 
+step_trackpad_guard() {
+    local s u unit=/etc/systemd/system/asahi-trackpad-fuzz.service
+    s=$(stage "$SYS/libexec/asahi-trackpad-fuzz")
+    u=$(stage "$SYS/systemd/system/asahi-trackpad-fuzz.service")
+    bash -n "$s" || fail "asahi-trackpad-fuzz: syntax error — nothing installed"
+    grep -qx 'ExecStart=-/usr/local/libexec/asahi-trackpad-fuzz' "$u" || fail "guard unit lost its ExecStart line"
+    install_file "$s" /usr/local/libexec/asahi-trackpad-fuzz 755
+    install_file "$u" "$unit" 644
+    if ! systemd-analyze verify "$unit" >/dev/null 2>&1; then
+        say "systemd-analyze verify complains about $unit:"; systemd-analyze verify "$unit" 2>&1 | sed 's/^/   /'
+        restore "$unit"; fail "guard unit invalid — unit restored"
+    fi
+    systemctl daemon-reload
+    systemctl enable asahi-trackpad-fuzz.service 2>&1 | sed 's/^/   /'
+    # run it once now: harmless when the property is present, repairs the udev database if not
+    # (the running niri still needs trackpad-replug or a re-login to see a repaired property)
+    systemctl start asahi-trackpad-fuzz.service || true
+    journalctl -b -u asahi-trackpad-fuzz.service -o cat --no-pager -n 3 | sed 's/^/   /'
+    say "trackpad guard enabled (runs at every boot before the greeter)"
+}
+
+trackpad_has_fuzz() { udevadm info -q property "$1" 2>/dev/null | grep -qx 'LIBINPUT_FUZZ_35=1'; }
+
 step_trackpad_replug() {
-    local node
+    local node i
     node=$(trackpad_node) || fail "no 'Apple SPI Trackpad' input device found"
-    udevadm trigger --action=remove --settle "$node"
-    udevadm trigger --action=add --settle "$node"
-    say "trackpad re-announced ($node); niri and tiny-dfr re-opened it"
+    for i in 1 2 3; do
+        udevadm trigger --action=remove --settle "$node" || say "remove event failed (try $i)"
+        # the add must go out even if the udev rules hit an error, or niri loses the pad until the
+        # next add: retry the add itself once
+        udevadm trigger --action=add --settle "$node" \
+            || { sleep 1; udevadm trigger --action=add --settle "$node" || say "add event failed (try $i)"; }
+        if trackpad_has_fuzz "$node"; then
+            say "trackpad re-announced with LIBINPUT_FUZZ_35=1 ($node, try $i): niri uses the fuzz fix now"
+            return 0
+        fi
+        say "try $i: re-added without LIBINPUT_FUZZ_35 (device open timed out?); retrying in 2 s"
+        sleep 2
+    done
+    say "!! trackpad works, but still without the fuzz fix after 3 tries."
+    say "!! Log out and back in (or reboot): the boot guard and the next login apply it."
+    return 0
 }
 
 step_happ_perms() {
@@ -303,6 +381,7 @@ for s in "$@"; do
     case "$s" in
         tiny-dfr) step_tiny_dfr ;;
         zram) step_zram ;;
+        faillock) step_faillock ;;
         network) step_network ;;
         bluetooth) step_bluetooth ;;
         keyring) step_keyring ;;
@@ -310,6 +389,7 @@ for s in "$@"; do
         happ-perms) step_happ_perms ;;
         trackpad) step_trackpad ;;
         trackpad-replug) step_trackpad_replug ;;
+        trackpad-guard) step_trackpad_guard ;;
         backgrounds) step_backgrounds ;;
         greeter) step_greeter ;;
         greetd-enable) step_greetd_enable ;;

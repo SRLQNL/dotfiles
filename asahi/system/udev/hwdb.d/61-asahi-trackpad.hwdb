@@ -7,7 +7,11 @@
 # touch and never starts the wobble detector. Without this, the detector fired 48 ms into the
 # first touch and switched on a 0.25 mm dead zone for the rest of the session: 57-81 % of
 # motion below 5 mm/s and 57-67 % of slow two-finger scrolling were swallowed.
-# The keyboard shares the ids; it has no ABS axes, so the override does nothing there.
-evdev:input:b001Cv05ACp0341*
+# The keyboard shares bus/vendor/product (05ac:0341), so the match also requires EV_ABS in the
+# event-type list ("-e0,1,3,": SYN, KEY, ABS); the keyboard's list is "-e0,1,4,…" (no ABS).
+# Before Stage H the match was "b001Cv05ACp0341*" and udev warned on every boot:
+# "event1: EVDEV_ABS override set but no EV_ABS present on device". Checked against both devices'
+# real modaliases with `systemd-hwdb --root=<tmp> update` + `query` (trackpad: match, keyboard: none).
+evdev:input:b001Cv05ACp0341e*-e0,1,3,*
  EVDEV_ABS_35=:::1
  EVDEV_ABS_36=:::1

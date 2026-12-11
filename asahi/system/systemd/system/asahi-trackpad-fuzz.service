@@ -1,0 +1,19 @@
+# /etc/systemd/system/asahi-trackpad-fuzz.service — installed by: sudo scripts/system-apply trackpad-guard
+# Makes sure the trackpad's LIBINPUT_FUZZ_35/36 (Stage G fuzz fix) is in the udev database before the
+# greeter and the niri session open the trackpad; re-runs the udev change event if a boot-time open
+# timed out. See /usr/local/libexec/asahi-trackpad-fuzz. Never blocks the boot for more than ~45 s and
+# never fails it (the greeter only waits for it: ordering, not a dependency).
+[Unit]
+Description=Ensure the trackpad fuzz override (libinput) is applied
+After=systemd-udev-trigger.service systemd-udevd.service
+Before=greetd.service display-manager.service
+ConditionPathExists=/etc/udev/hwdb.d/61-asahi-trackpad.hwdb
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/local/libexec/asahi-trackpad-fuzz
+TimeoutStartSec=45
+SyslogIdentifier=asahi-trackpad-fuzz
+
+[Install]
+WantedBy=multi-user.target
