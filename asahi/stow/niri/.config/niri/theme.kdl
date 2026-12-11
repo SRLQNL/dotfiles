@@ -121,14 +121,9 @@ layer-rule {
     }
 }
 
-// Requires swaync "layer-shell-cover-screen": false (otherwise the surface is full-screen).
-layer-rule {
-    match namespace="^swaync-control-center$"
-    geometry-corner-radius 18
-    background-effect {
-        blur true
-    }
-}
+// No rule for swaync-control-center: its layer surface covers the screen so a click outside
+// the panel closes it (swaync "layer-shell-cover-screen": true); blur there would blur the whole
+// screen. The panel is opaque and draws its own radius and shadow (Stage H, owner's choice).
 
 // Motion: critically damped springs for space, short eased fades for open/close.
 animations {

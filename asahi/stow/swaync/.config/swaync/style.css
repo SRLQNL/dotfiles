@@ -1,46 +1,52 @@
-/* swaync 0.12 (GTK4) — Nocturne.
+/* swaync 0.12.7 (GTK4) — Nocturne. Stage H redesign (proposal NC-H1).
  * Generated from asahi/theme/templates/swaync/.config/swaync/style.css.tmpl by
  * scripts/render-theme. Edit the template or theme/nocturne.toml, not this file.
  *
  * swaync loads the packaged /etc/xdg/swaync/style.css first and this file on top
- * (cssPriority "user"), so this sheet re-points its variables and overrides only
- * what Nocturne changes. Selectors mirror the packaged ones to win on specificity.
+ * (cssPriority "user"); selectors mirror the packaged ones so they win on specificity.
  *
- * Geometry: niri struts 8 + gaps 12 put windows 20 px from the edges and 20 px under
- * the bar. Popups and the control centre use the same 20 px so all edges line up.
- * Popups: opaque cards (no compositor blur under them, so any alpha let the window
- * below show through: stage G, QA-15), no shadow.
- * Control centre: alpha 0.90 over niri xray blur, radius 18 = niri layer-rule
- * geometry-corner-radius (needs "layer-shell-cover-screen": false in config.json).
+ * Geometry (logical px, scale 1.75). niri struts 8 + gaps 12 put windows 20 px from the
+ * edges and 20 px under the bar; popups and the control centre use the same 20 px.
+ *   Popup card     340 wide (notification-window-width 360 minus 20 right padding),
+ *                  12 px inset, 36 px icon, 8 px between cards. Opaque (QA-15).
+ *   Control centre panel = 340 content + 2 x 10 padding + 2 x 1 border = 362 wide;
+ *                  cards inside are 340 like the popups. Height follows the content
+ *                  (config: control-center-height -1, notifications vexpand false), capped
+ *                  by the screen with 20 px bottom margin.
+ *   The control centre surface covers the screen ("layer-shell-cover-screen": true) so a
+ *   click outside the panel closes it. That surface is transparent, so niri must NOT blur
+ *   it (no swaync layer-rule in theme.kdl): the panel is opaque and draws its own shadow.
  */
 
 :root {
   /* packaged variables, re-pointed at Nocturne tokens */
-  --cc-bg: rgba(22, 21, 31, 0.90);
-  --noti-border-color: rgba(236, 234, 246, 0.06);
+  --cc-bg: #16151F;
+  --noti-border-color: #34324A;
   --noti-bg: 35, 34, 48;
   --noti-bg-alpha: 1.0;
   --noti-bg-darker: #111018;
-  --noti-bg-hover: #2C2A3B;
-  --noti-bg-focus: rgba(44, 42, 59, 0.60);
+  --noti-bg-hover: #232230;
+  --noti-bg-focus: transparent;
   --noti-close-bg: #2C2A3B;
   --noti-close-bg-hover: rgba(255, 122, 138, 0.35);
   --text-color: #ECEAF6;
   --text-color-disabled: #908CAA;
   --bg-selected: #B9A2FF;
-  --notification-icon-size: 32px;
+  --notification-icon-size: 36px;
   --notification-app-icon-size: 16px;
-  --notification-group-icon-size: 24px;
+  --notification-group-icon-size: 16px;
   --border: 1px solid var(--noti-border-color);
   --border-radius: 14px;
   --notification-shadow: none;
   --font-size-body: 13px;
   --font-size-summary: 13px;
-  --hover-tranistion: background-color 150ms cubic-bezier(0.2, 0, 0, 1);
+  --hover-tranistion: background-color 120ms ease-out, border-color 120ms ease-out;
   --hover-transition: var(--hover-tranistion);
-  --mpris-album-art-overlay: rgba(17, 16, 24, 0.78);
-  --mpris-button-hover: rgba(44, 42, 59, 0.90);
-  --mpris-album-art-icon-size: 64px;
+  --group-collapse-tranistion: opacity 200ms ease-out;
+  --group-collapse-transition: var(--group-collapse-tranistion);
+  --mpris-album-art-overlay: transparent;
+  --mpris-button-hover: #2C2A3B;
+  --mpris-album-art-icon-size: 48px;
   --mpris-album-art-shadow: none;
 
   /* Nocturne extras */
@@ -48,7 +54,6 @@
   --muted: #908CAA;
   --accent: #B9A2FF;
   --accent-fg: #160F2A;
-  --accent-alt: #F59BC4;
   --error: #FF7A8A;
   --overlay: #2C2A3B;
   --line-strong: #4A4764;
@@ -62,54 +67,74 @@
 
 /* ── Floating popups ──────────────────────────────────────────────────── */
 .floating-notifications {
-  padding-top: 16px;
+  padding-top: 16px;            /* + 4 row padding = card top 20 px under the bar zone */
 }
 
 .floating-notifications .notification-row .notification-background {
-  padding: 4px 20px 4px 0;
+  padding: 4px 20px 4px 0;      /* 8 px between cards, 20 px from the screen edge */
 }
 
 /* ── Cards (popups and control centre) ────────────────────────────────── */
+.notification-row,
 .notification-row:focus,
 .notification-group:focus {
   background: transparent;
-}
-
-.notification-row:focus .notification-background .notification {
-  border-color: rgba(185, 162, 255, 0.45);
+  outline: none;
 }
 
 .notification-row .notification-background .notification {
-  background: rgba(var(--noti-bg), var(--noti-bg-alpha));
+  background: rgb(var(--noti-bg));
   border: var(--border);
   border-radius: var(--border-radius);
   box-shadow: none;
+  transition: var(--hover-tranistion);
 }
 
+/* Hover only firms up the outline. Filling the card with `overlay` (old behaviour) made it the
+ * same colour as the action buttons, which then vanished (shots/cc-hover-expanded.png). */
 .notification-row .notification-background .notification:hover {
-  background: var(--noti-bg-hover);
+  background: rgb(var(--noti-bg));
+  border-color: #4A4764;
 }
 
+.notification-row:focus .notification-background .notification {
+  border-color: rgba(185, 162, 255, 0.55);
+}
+
+/* Critical: tinted outline and a faint wash instead of the inset stripe, which drew a coral
+ * crescent along the 14 px corners. */
 .notification-row .notification-background .notification.critical {
-  box-shadow: inset 3px 0 0 var(--error);
+  border-color: rgba(255, 122, 138, 0.60);
+  background-image: linear-gradient(rgba(255, 122, 138, 0.07), rgba(255, 122, 138, 0.07));
+  box-shadow: none;
 }
 
 .notification-row .notification-background .notification .notification-default-action {
   padding: 12px;
+  border-radius: var(--border-radius);
 }
 
 .notification-row .notification-background .notification .notification-default-action:hover {
   background: transparent;
 }
 
+.notification-row .notification-background .notification .notification-default-action:not(:only-child) {
+  padding-bottom: 10px;
+}
+
+/* 36 px icon/image with 12 px to the text. A wide picture is letterboxed by GtkImage (it cannot
+ * crop, and CSS cannot tell a picture from a themed icon, so no tile behind it): upstream limit. */
 .notification-row .notification-background .notification .notification-default-action .notification-content .image {
+  -gtk-icon-size: var(--notification-icon-size);
   border-radius: var(--radius-control);
+  background-color: transparent;
   margin: 0 12px 0 0;
 }
 
 .notification-row .notification-background .notification .notification-default-action .notification-content .app-icon {
+  -gtk-icon-size: var(--notification-app-icon-size);
   -gtk-icon-shadow: none;
-  margin: 2px;
+  margin: 0 10px 0 0;           /* badge sits on the image's bottom-right corner, not in the text gap */
 }
 
 .notification-row .notification-background .notification .notification-default-action .notification-content .text-box .summary {
@@ -122,48 +147,73 @@
   font-size: 11px;
   font-weight: 400;
   color: var(--muted);
+  margin: 1px 26px 0 8px;       /* clear of the 20 px close button that appears on hover */
 }
 
 .notification-row .notification-background .notification .notification-default-action .notification-content .text-box .body {
   font-size: 13px;
   font-weight: 400;
   color: var(--text2);
+  margin-top: 2px;
 }
 
 .notification-row .notification-background .notification .notification-default-action .notification-content .body-image {
   background-color: transparent;
   border-radius: var(--radius-control);
-  margin-top: 8px;
+  margin-top: 4px;
 }
 
+/* Progress (also the OSD level): 6 px pill, 10 px under the text (8 box spacing + 2). */
 .notification-row .notification-background .notification .notification-default-action .notification-content progressbar {
-  margin-top: 8px;
+  margin-top: 2px;
+}
+
+.notification-row .notification-background .notification .notification-default-action .notification-content progressbar trough {
+  min-height: 6px;
+  border-radius: 999px;
+  background: #2C2A3B;
+  border: none;
 }
 
 .notification-row .notification-background .notification .notification-default-action .notification-content progressbar progress {
-  background-color: var(--accent);
+  min-height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  border: none;
 }
 
+/* Actions: 28 px buttons, 6 px apart, 12 px from the card edges. */
 .notification-row .notification-background .notification .notification-alt-actions {
-  padding: 0 8px 8px 8px;
+  padding: 0 9px 9px 9px;
+}
+
+.notification-row .notification-background .notification .notification-action {
+  margin: 3px;
+  padding: 0;
 }
 
 .notification-row .notification-background .notification .notification-action > button {
-  background: var(--overlay);
+  min-height: 28px;
+  padding: 0 10px;
+  background: #2C2A3B;
   color: var(--text-color);
   border: none;
   box-shadow: none;
   border-radius: var(--radius-control);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .notification-row .notification-background .notification .notification-action > button:hover {
-  background: rgba(185, 162, 255, 0.25);
+  background: rgba(185, 162, 255, 0.22);
 }
 
-/* A collapsed stack of 2+ notifications is insensitive by design (swaync 0.12: the first
- * click expands it), so the top card's buttons are :disabled and the GTK theme washed them
- * out to grey (QA-13). Keep them readable in secondary text; once the group is expanded
- * they are ordinary buttons again. */
+.notification-row .notification-background .notification .notification-action > button:active {
+  background: rgba(185, 162, 255, 0.32);
+}
+
+/* QA-13: a collapsed stack of 2+ is insensitive by design (first click expands it); keep its
+ * buttons readable instead of GTK's washed-out :disabled look. */
 .notification-group.collapsed .notification-row .notification .notification-action > button:disabled {
   filter: none;
   opacity: 1;
@@ -179,8 +229,11 @@
   color: var(--text2);
   min-width: 20px;
   min-height: 20px;
-  margin-top: 10px;
-  margin-right: 10px;
+  margin-top: 8px;
+  margin-right: 8px;
+  padding: 0;
+  box-shadow: none;
+  border: none;
 }
 
 .close-button:hover {
@@ -188,53 +241,124 @@
   color: var(--text-color);
 }
 
-/* ── Groups ───────────────────────────────────────────────────────────── */
-.notification-group .notification-group-buttons,
+/* ── Groups (control centre) ──────────────────────────────────────────── */
 .notification-group .notification-group-headers {
-  margin: 4px 8px;
+  margin: 4px 4px 6px 4px;
+  color: var(--text2);
+}
+
+.notification-group .notification-group-headers .notification-group-icon {
+  -gtk-icon-size: var(--notification-group-icon-size);
+  margin-right: 4px;
 }
 
 .notification-group .notification-group-headers .notification-group-header {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
+  color: var(--text2);
+}
+
+.notification-group .notification-group-buttons {
+  margin: 4px 0 6px 0;
+}
+
+.notification-group .notification-group-buttons button {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  background: #2C2A3B;
+  color: var(--text2);
+  border: none;
+  box-shadow: none;
+}
+
+.notification-group .notification-group-buttons button:hover {
+  background: #4A4764;
+  color: var(--text-color);
 }
 
 .notification-group .notification-group-close-button .close-button {
-  margin: 8px 12px;
+  margin: 8px 8px;
+}
+
+/* Another group expanded: the rest dim, but stay legible (packaged 0.4). */
+.notification-group.collapsed.not-expanded {
+  opacity: 0.6;
 }
 
 /* ── Control centre ───────────────────────────────────────────────────── */
+.blank-window {
+  background: transparent;
+}
+
 .control-center {
   background: var(--cc-bg);
   color: var(--text-color);
-  border: var(--border);
+  border: 1px solid #34324A;
   border-radius: var(--radius-panel);
-  box-shadow: none;
+  box-shadow: 0 12px 32px rgba(11, 10, 16, 0.60);
   margin: 0;
-  padding: 8px;
+  padding: 10px;
+}
+
+/* Appear: 160 ms fade + 6 px drop (niri 26.04 has no layer-surface animations). Remove if it
+ * stutters; closing is instant either way (the surface is destroyed on hide). */
+@keyframes nc-cc-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.blank-window.open .control-center {
+  animation: nc-cc-in 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.control-center .control-center-list {
+  background: transparent;
+}
+
+.control-center .control-center-list .notification {
+  box-shadow: none;
+}
+
+.control-center .control-center-list .notification .notification-default-action:hover,
+.control-center .control-center-list .notification .notification-action:hover {
+  background-color: transparent;
 }
 
 .control-center .notification-row .notification-background {
-  padding: 4px 0;
+  padding: 1px 0;               /* + ~6 px the list row adds = 8 px between cards (measured) */
 }
 
+/* Empty state: GNOME-sized 96 px glyph (fixed in swaync's UI file), muted. */
 .control-center .control-center-list-placeholder {
   opacity: 1;
   color: var(--muted);
   font-size: 13px;
+  margin: 28px 0 32px 0;
 }
 
-.control-center scrollbar,
-.control-center scrollbar slider {
+.control-center .control-center-list-placeholder image {
+  opacity: 0.45;
+}
+
+/* Thin overlay scrollbar, only visible while scrolling. */
+.control-center scrollbar {
   background: transparent;
+  border: none;
 }
 
-/* Text inset (QA-16): measured on the stage G screenshot, card text starts ~24 px from the
- * panel edge (panel padding + card border + 12 px card padding) and widget text (DND,
- * title) at 21 px. 15 px side padding puts both on the same line. */
+.control-center scrollbar slider {
+  min-width: 4px;
+  border-radius: 999px;
+  background: rgba(236, 234, 246, 0.25);
+}
+
+/* Widgets: 13 px side padding puts widget text on the same vertical as card text
+ * (10 panel padding + 1 border + 12 card padding = 23 = 10 + 13). */
 .widget {
-  margin: 4px 0;
-  padding: 8px 15px;
+  margin: 0;
+  padding: 6px 13px;
+  border-radius: 0;
 }
 
 .widget-notifications {
@@ -242,96 +366,134 @@
   padding: 0;
 }
 
-/* Title: "Notifications" + "Clear All" */
+/* Title row: "Notifications" + a small "Clear All" pill (≈ 32 px tall row). */
+.widget-title {
+  padding: 2px 3px 4px 13px;
+}
+
 .widget-title > label {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-color);
+  margin: 0;
 }
 
 .widget-title > button {
-  background: transparent;
-  color: var(--accent);
+  min-height: 24px;
+  padding: 0 10px;
+  margin: 0;
+  background: #2C2A3B;
+  color: var(--text2);
   border: none;
   box-shadow: none;
-  border-radius: var(--radius-control);
-  padding: 2px 8px;
-  font-size: 13px;
+  border-radius: 999px;
+  font-size: 12px;
   font-weight: 500;
 }
 
 .widget-title > button:hover {
-  background: var(--overlay);
+  background: rgba(185, 162, 255, 0.22);
+  color: var(--text-color);
 }
 
-/* Do Not Disturb */
-.widget-dnd label {
+.widget-title > button:disabled {
+  opacity: 0;                    /* nothing to clear: hide the pill, keep the row height */
+}
+
+/* Do Not Disturb row (≈ 32 px): 36 x 20 switch. */
+.widget-dnd {
+  padding: 2px 13px 4px 13px;
+}
+
+.widget-dnd > label {
   font-size: 13px;
   color: var(--text2);
 }
 
-.widget-dnd switch {
-  background: var(--overlay);
-  border: 1px solid var(--line-strong);
+.widget-dnd > switch {
+  min-width: 36px;
+  min-height: 20px;
+  padding: 2px;
+  margin: 0;
+  background: #2C2A3B;
+  border: 1px solid #4A4764;
   border-radius: 999px;
   box-shadow: none;
 }
 
-.widget-dnd switch:checked {
+.widget-dnd > switch:checked {
   background: var(--accent);
   border-color: var(--accent);
 }
 
-.widget-dnd switch image {
+.widget-dnd > switch image {
   color: transparent;
 }
 
-.widget-dnd switch slider {
+.widget-dnd > switch slider {
+  min-width: 16px;
+  min-height: 16px;
+  margin: 0;
   background: var(--text-color);
+  border: none;
   border-radius: 999px;
   box-shadow: none;
-  min-width: 18px;
-  min-height: 18px;
 }
 
-.widget-dnd switch:checked slider {
+.widget-dnd > switch:checked slider {
   background: var(--accent-fg);
 }
 
-/* MPRIS */
+/* MPRIS: a plain Nocturne card like the notifications (no blurred album-art wash, which read
+ * as grey mush); 48 px art, 13/12 px text, 28 px round controls. */
 .widget-mpris {
   padding: 0;
-  margin: 4px 0;
+  margin: 0 0 8px 0;
 }
 
-/* Carousel arrows (only shown with 2+ players): compact, so the player card is not pushed
- * ~30 px further in than the notification cards (QA-16). */
-.widget-mpris > box > button {
+.widget-mpris > box > button {          /* carousel arrows, only with 2+ players */
   min-width: 20px;
   padding: 0;
   margin: 0;
   background: transparent;
+  color: var(--text2);
   border: none;
   box-shadow: none;
   border-radius: var(--radius-control);
 }
 
 .widget-mpris > box > button:hover {
-  background: var(--overlay);
+  background: #2C2A3B;
+}
+
+.widget-mpris > box > button:disabled {
+  opacity: 0.3;
+}
+
+.widget-mpris carouselindicatordots {
+  color: var(--muted);
+  margin-top: 4px;
 }
 
 .widget-mpris .widget-mpris-player {
   margin: 0;
-  border: var(--border);
+  background: #232230;
+  border: 1px solid #34324A;
   border-radius: var(--border-radius);
   box-shadow: none;
 }
 
+.widget-mpris .widget-mpris-player .mpris-background {
+  opacity: 0;
+}
+
 .widget-mpris .widget-mpris-player .mpris-overlay {
-  padding: 12px;
+  padding: 12px 12px 8px 12px;
+  background-color: transparent;
 }
 
 .widget-mpris .widget-mpris-player .mpris-overlay .widget-mpris-album-art {
+  -gtk-icon-size: var(--mpris-album-art-icon-size);
   border-radius: var(--radius-control);
   box-shadow: none;
 }
@@ -343,11 +505,15 @@
 }
 
 .widget-mpris .widget-mpris-player .mpris-overlay .widget-mpris-subtitle {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text2);
 }
 
 .widget-mpris .widget-mpris-player .mpris-overlay > box > button {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  margin-top: 6px;
   background: transparent;
   color: var(--text-color);
   border: none;
@@ -357,4 +523,8 @@
 
 .widget-mpris .widget-mpris-player .mpris-overlay > box > button:hover {
   background-color: var(--mpris-button-hover);
+}
+
+.widget-mpris .widget-mpris-player .mpris-overlay > box > button:disabled {
+  opacity: 0.35;
 }

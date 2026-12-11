@@ -6,10 +6,10 @@
   "layer": "overlay",
   "control-center-layer": "top",
   "layer-shell": true,
-  "layer-shell-cover-screen": false,
+  "layer-shell-cover-screen": true,
   "cssPriority": "user",
   "control-center-margin-top": 20,
-  "control-center-margin-bottom": 0,
+  "control-center-margin-bottom": 20,
   "control-center-margin-right": 20,
   "control-center-margin-left": 0,
   "control-center-exclusive-zone": true,
@@ -22,8 +22,8 @@
   "timeout-critical": 0,
   "fit-to-screen": false,
   "relative-timestamps": true,
-  "control-center-width": 380,
-  "control-center-height": 640,
+  "control-center-width": 340,
+  "control-center-height": -1,
   "notification-window-width": 360,
   "keyboard-shortcuts": true,
   "notification-grouping": true,
@@ -42,8 +42,8 @@
   "widget-config": {
     "mpris": {
       "blacklist": [
-        "^firefox",
-        "^playerctld$"
+        "^org\\.mpris\\.MediaPlayer2\\.firefox(\\..*)?$",
+        "^org\\.mpris\\.MediaPlayer2\\.playerctld$"
       ],
       "autohide": true,
       "show-album-art": "when-available",
@@ -58,7 +58,7 @@
       "button-text": "Clear All"
     },
     "notifications": {
-      "vexpand": true
+      "vexpand": false
     }
   },
   "notification-visibility": {
