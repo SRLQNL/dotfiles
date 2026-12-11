@@ -2,10 +2,15 @@
 # Mod+Shift+N: network menu. Successor of the Void net-control.sh (runit naive-proxy):
 # the VPN is now Happ (happd.service, TUN interface happ-xray). Happ's own settings are
 # never touched here; the menu only shows state and opens the right tools.
+#   net-control.sh        what the key runs: goes through fuzzel-menu.sh (same key closes the menu,
+#                         another menu key switches; one fuzzel at a time)
+#   net-control.sh --run  the menu itself (called by fuzzel-menu.sh)
+# MENU_DRY_RUN=1: print the action instead of running it (live tests).
 set -euo pipefail
 
-if pgrep -x -u "$UID" fuzzel > /dev/null; then pkill -x -u "$UID" fuzzel; exit 0; fi
+[[ "${1:-}" == "--run" ]] || exec "${0%/*}/fuzzel-menu.sh" network
 
+run() { if [[ -n "${MENU_DRY_RUN:-}" ]]; then echo "DRY-RUN: $*"; else "$@"; fi; }
 notify() { notify-send -a "Network" "Network" "$1"; }
 
 if ip link show happ-xray >/dev/null 2>&1; then VPN="ON"; else VPN="OFF"; fi
@@ -21,13 +26,16 @@ selected=$(printf '%s\n' \
 
 case "$selected" in
     *"open Happ")
-        if command -v gtk-launch >/dev/null 2>&1; then gtk-launch Happ >/dev/null 2>&1 & disown
-        else QT_QPA_PLATFORM=wayland setsid -f /opt/happ/bin/Happ >/dev/null 2>&1; fi ;;
+        if command -v gtk-launch >/dev/null 2>&1; then run gtk-launch Happ >/dev/null 2>&1 & disown
+        else QT_QPA_PLATFORM=wayland run setsid -f /opt/happ/bin/Happ >/dev/null 2>&1; fi ;;
     *"status")
         notify "VPN tunnel: $VPN · happd: ${DAEMON:-unknown}" ;;
     "Check public IP"*)
-        ip=$(curl -fsS --max-time 8 https://api.ipify.org 2>/dev/null || echo "no answer")
-        notify "Public IP: $ip (VPN $VPN)" ;;
+        # Say at once that something is happening; the answer replaces this popup (up to 5 s).
+        id=$(notify-send -p -a "Network" "Network" "Checking public IP…" 2>/dev/null || true)
+        if [[ -n "${MENU_DRY_RUN:-}" ]]; then sleep 1; ip="DRY-RUN (not queried)"
+        else ip=$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || echo "no answer"); fi
+        notify-send ${id:+-r "$id"} -a "Network" "Network" "Public IP: $ip (VPN $VPN)" ;;
     *"edit")
-        setsid -f nm-connection-editor >/dev/null 2>&1 ;;
+        run setsid -f nm-connection-editor >/dev/null 2>&1 ;;
 esac

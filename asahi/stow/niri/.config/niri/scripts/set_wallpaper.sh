@@ -1,12 +1,13 @@
 #!/bin/bash
 # Mod+Shift+W: pick a wallpaper from ~/wallpapers with fuzzel and apply it with awww.
 # Same behaviour as the Void dotfiles; the choice now lives in ~/.local/state/niri/.
+#   set_wallpaper.sh        what the key runs: goes through fuzzel-menu.sh (same key closes the
+#                           picker, another menu key switches; one fuzzel at a time)
+#   set_wallpaper.sh --run  the picker itself (called by fuzzel-menu.sh)
+# MENU_DRY_RUN=1: print the change instead of making it (live tests).
 set -euo pipefail
 
-if pgrep -x -u "$UID" fuzzel > /dev/null; then
-    pkill -x -u "$UID" fuzzel
-    exit 0
-fi
+[[ "${1:-}" == "--run" ]] || exec "${0%/*}/fuzzel-menu.sh" wallpaper
 
 WALLPAPER_DIR="${WALLPAPER_DIR:-$HOME/wallpapers}"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/niri"
@@ -25,6 +26,7 @@ fi
 
 SELECTED=$(printf '%s\n' "$wallpaper_list" | fuzzel --dmenu --prompt="Wallpaper  " || true)
 [[ -z "$SELECTED" ]] && exit 0
+[[ -n "${MENU_DRY_RUN:-}" ]] && { echo "DRY-RUN: wallpaper $SELECTED"; exit 0; }
 
 WALLPAPER_PATH="$WALLPAPER_DIR/$SELECTED"
 OUTPUT=$(niri msg --json focused-output 2>/dev/null | jq -r '.name // empty' || true)

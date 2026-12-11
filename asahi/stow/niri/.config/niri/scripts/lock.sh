@@ -11,14 +11,24 @@ SLEEP=0; [[ "${1:-}" == "--sleep" ]] && SLEEP=1
 
 pidof -q hyprlock && exit 0
 
-# The password is typed in EN, and while locked niri runs no switch-layout bind (only spawn
-# binds may be allowed when locked), so start the lock screen on the first layout (us).
+# Close every menu first: fuzzel would cancel itself anyway when hyprlock takes the keyboard, but the
+# swaync panel would stay open and grab the keyboard again after unlock.
+pkill -x -u "$UID" fuzzel 2>/dev/null
+swaync-client -cp -sw >/dev/null 2>&1 &
+
+# Start the lock screen on the first layout (us): the password is usually typed in EN. Fn/Globe still
+# switches layouts on the lock screen (niri allows switch-layout while locked). The layout in use
+# before locking comes back when hyprlock exits (ExecStopPost of the transient unit).
+prev_layout=$(niri msg --json keyboard-layouts 2>/dev/null | jq -r '.current_idx // 0' 2>/dev/null || echo 0)
+[[ "$prev_layout" =~ ^[0-9]+$ ]] || prev_layout=0
 niri msg action switch-layout 0 >/dev/null 2>&1 || true
+restore=()
+((prev_layout > 0)) && restore=(-p "ExecStopPost=/usr/bin/niri msg action switch-layout $prev_layout")
 
 args=()
 ((SLEEP)) && args=(--immediate-render --no-fade-in)
 if ! systemd-run --user --quiet --collect --unit=hyprlock --description="Lock screen (hyprlock)" \
-        -- /usr/bin/hyprlock "${args[@]}" 2>/dev/null; then
+        "${restore[@]}" -- /usr/bin/hyprlock "${args[@]}" 2>/dev/null; then
     setsid -f /usr/bin/hyprlock "${args[@]}" >/dev/null 2>&1      # fallback: plain detached process
 fi
 

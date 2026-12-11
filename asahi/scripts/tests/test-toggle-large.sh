@@ -18,29 +18,12 @@ check() {
     fi
 }
 
-# Mirrors the branch logic from toggle-large.sh.
+# The real branch logic: detect_branch() sourced from toggle-large.sh (nothing else runs).
 # Args: IS_FLOATING OUTPUT_W OUTPUT_H TILE_W WIN_W WIN_H
-detect_branch() {
-    local IS_FLOATING="$1" OUTPUT_W="$2" OUTPUT_H="$3"
-    local TILE_W_INT="$4" WIN_W="$5" WIN_H="$6"
-    local THRESHOLD=$(( OUTPUT_W * 85 / 100 ))
-
-    if [[ "$IS_FLOATING" != "true" ]] \
-        && (( OUTPUT_W > 0 && OUTPUT_H > 0 )) \
-        && (( WIN_W == OUTPUT_W && WIN_H == OUTPUT_H )); then
-        echo "unfullscreen"
-        return
-    fi
-    if [[ "$IS_FLOATING" == "true" ]]; then
-        echo "float_to_tiling"
-        return
-    fi
-    if (( TILE_W_INT >= THRESHOLD )); then
-        echo "tiling_to_float"
-        return
-    fi
-    echo "expand_to_full"
-}
+SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/stow/niri/.config/niri/scripts/toggle-large.sh"
+# shellcheck source=/dev/null
+TOGGLE_LARGE_SOURCE_ONLY=1 source "$SCRIPT"
+set +e +u +o pipefail
 
 # Common output dimensions
 OW=1920; OH=1080
@@ -57,6 +40,12 @@ check "fullscreen: WIN==OUTPUT → unfullscreen" \
 # reports tile_size as tiling-area size (≈1880) even when fullscreen
 check "regression#1: tile_size=tiling-area but WIN==OUTPUT → still unfullscreen" \
     "unfullscreen" "$(detect_branch false $OW $OH $TW $OW $OH)"
+
+# Stage D/E fix: fractional scale reports the output 1 px narrower than the fullscreen window.
+check "fullscreen at scale 1.75: output 1462x914, window 1463x914 → unfullscreen" \
+    "unfullscreen" "$(detect_branch false 1462 914 1423 1463 914)"
+check "maximized tile at scale 1.75 is not fullscreen → float" \
+    "tiling_to_float" "$(detect_branch false 1462 914 1423 1423 834)"
 
 echo ""
 echo "-- Tiling ↔ float --"

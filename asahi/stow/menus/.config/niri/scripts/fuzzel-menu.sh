@@ -1,22 +1,31 @@
 #!/bin/sh
-# One fuzzel wrapper for the launcher (Mod+D) and the clipboard history (Mod+V).
-#   fuzzel-menu.sh [launcher|clipboard]
+# One wrapper for every fuzzel menu, so they behave as one family:
+#   fuzzel-menu.sh launcher    Mod+D (and the Touch Bar Search key)
+#   fuzzel-menu.sh clipboard   Mod+V
+#   fuzzel-menu.sh power       waybar power icon (power-menu.sh)
+#   fuzzel-menu.sh network     Mod+Shift+N       (net-control.sh)
+#   fuzzel-menu.sh wallpaper   Mod+Shift+W       (set_wallpaper.sh)
 #
-# Toggle semantics: the same hotkey again closes the menu, the other hotkey switches
-# mode. A lock dir serialises key presses; a state file remembers the open mode.
-# Any other fuzzel (power menu, wallpaper picker, ...) is closed and replaced.
+# Toggle semantics (PREFERENCES §1): the key/click that opened a menu closes it; another menu's
+# key/click closes the open menu and opens its own. A lock dir serialises presses, a state file
+# remembers which menu is open. Only one fuzzel exists at a time, and the swaync panel is closed
+# first. power/network/wallpaper keep their bodies in their own scripts (called with --run).
 #
-# Clipboard: cliphist list + image thumbnails decoded once (gawk) into
-# ~/.cache/cliphist/thumbnails-v2 (256 px, made by clip-thumb). Alt+1 (custom-1, exit 10) deletes the entry;
-# Alt+0 (fuzzel's default custom-10, exit 19) wipes the history after a confirm.
-# Needs: fuzzel, cliphist, gawk, wl-clipboard (notify-send optional).
+# MENU_DRY_RUN=1 in the environment makes the bodies print their actions instead of running them
+# (used by the live tests; nothing sets it in normal use).
+#
+# Clipboard: cliphist list + image thumbnails (256 px PNGs in ~/.cache/cliphist/thumbnails-v2, made
+# by clip-thumb). Rows whose thumbnail is not cached yet are shown without it and the thumbnail is
+# made in the background, so the menu never waits for Python. Alt+1 (custom-1, exit 10) deletes the
+# entry; Alt+0 (fuzzel's default custom-10, exit 19) wipes the history after a confirm.
+# Needs: fuzzel, cliphist, gawk, wl-clipboard (notify-send, swaync-client optional).
 set -eu
 
 mode=${1:-launcher}
 case $mode in
-    launcher | clipboard) ;;
+    launcher | clipboard | power | network | wallpaper) ;;
     *)
-        printf 'usage: %s [launcher|clipboard]\n' "${0##*/}" >&2
+        printf 'usage: %s [launcher|clipboard|power|network|wallpaper]\n' "${0##*/}" >&2
         exit 2
         ;;
 esac
@@ -25,6 +34,7 @@ uid=$(id -u)
 runtime_dir=${XDG_RUNTIME_DIR:-/run/user/$uid}
 state_file=$runtime_dir/fuzzel-menu.mode
 lock_dir=$runtime_dir/fuzzel-menu.lock
+scripts=${0%/*}
 locked=0
 launched=0
 
@@ -81,40 +91,61 @@ clipboard_menu() {
 
     # v2: thumbnails are downscaled to 256 px by clip-thumb (v1 cached full-size images).
     thumbnail_dir=${XDG_CACHE_HOME:-$HOME/.cache}/cliphist/thumbnails-v2
-    thumber=${0%/*}/clip-thumb
+    thumber=$scripts/clip-thumb
     mkdir -p "$thumbnail_dir"
     rm -rf "${thumbnail_dir%-v2}" 2>/dev/null
 
     cliphist_list=$(cliphist list 2>/dev/null) || cliphist_list=
     if [ -z "$cliphist_list" ]; then
+        # Empty history: say so in the menu's own place (same key or Escape closes it).
+        fuzzel --dmenu --prompt-only=" " --placeholder="Clipboard history is empty" >/dev/null 2>&1 || true
         return 0
     fi
 
-    # gawk: skip browser <meta> junk; for image entries decode the image once into the
-    # cache and append fuzzel's "\0icon\x1f<path>" so the row shows a thumbnail.
-    # The cache path reaches awk and sh only through the environment (never spliced
-    # into program text), so unusual characters in $HOME cannot break the commands.
+    # gawk: skip browser <meta> junk; image rows get fuzzel's "\0icon\x1f<path>" when the thumbnail
+    # is cached (checked inside gawk, no process per row). Missing thumbnails are listed for the
+    # background job below. Paths reach awk only through the environment.
+    rows=$runtime_dir/fuzzel-menu.rows.$$
+    todo=$runtime_dir/fuzzel-menu.thumbs.$$
     thumbnail_awk='
 /^[0-9]+\s<meta http-equiv=/ { next }
 match($0, /^([0-9]+)\s(\[\[\s)?binary.*(jpg|jpeg|png|bmp)/, grp) {
-    file = grp[1] ".png"          # clip-thumb always writes PNG (fuzzel icons: PNG/SVG only)
-    system("[ -f \"$FUZZEL_MENU_THUMBS/" file "\" ] || printf \"%s\\t\" " grp[1] " | cliphist decode | \"$FUZZEL_MENU_THUMBER\" \"$FUZZEL_MENU_THUMBS/" file "\"")
-    print $0 "\0icon\x1f" ENVIRON["FUZZEL_MENU_THUMBS"] "/" file
+    file = ENVIRON["FUZZEL_MENU_THUMBS"] "/" grp[1] ".png"   # clip-thumb always writes PNG
+    if ((getline dummy < file) >= 0) { close(file); print $0 "\0icon\x1f" file }
+    else { print grp[1] > ENVIRON["FUZZEL_MENU_TODO"]; print }
     next
 }
 { print }'
+    : > "$todo"
+    printf '%s\n' "$cliphist_list" \
+        | FUZZEL_MENU_THUMBS=$thumbnail_dir FUZZEL_MENU_TODO=$todo gawk "$thumbnail_awk" > "$rows"
+
+    # Make the missing thumbnails while the menu is open (low priority; next open shows them).
+    if [ -s "$todo" ]; then
+        (
+            trap - EXIT HUP INT TERM
+            tab=$(printf '\t')
+            while read -r id; do
+                [ -f "$thumbnail_dir/$id.png" ] && continue
+                printf '%s%s\n' "$id" "$tab" | cliphist decode 2>/dev/null \
+                    | nice -n 10 "$thumber" "$thumbnail_dir/$id.png" 2>/dev/null || true
+            done < "$todo"
+            rm -f "$todo"
+        ) >/dev/null 2>&1 &
+    else
+        rm -f "$todo"
+    fi
 
     set +e
-    item=$(printf '%s\n' "$cliphist_list" \
-        | FUZZEL_MENU_THUMBS=$thumbnail_dir FUZZEL_MENU_THUMBER=$thumber gawk "$thumbnail_awk" \
-        | fuzzel --dmenu \
+    item=$(fuzzel --dmenu \
             --prompt " " \
             --placeholder "Clipboard..." \
             --with-nth=2 \
             --accept-nth=1 \
-            --no-sort)
+            --no-sort < "$rows")
     exit_code=$?
     set -e
+    rm -f "$rows"
 
     if [ "$exit_code" -eq 19 ]; then
         # Alt+0: wipe the whole history.
@@ -175,7 +206,7 @@ if fuzzel_running; then
 fi
 
 if [ "$old_mode" = "$mode" ]; then
-    # Same hotkey again: the menu is now closed.
+    # Same key/click again: the menu is now closed.
     rm -f "$state_file"
     exit 0
 fi
@@ -184,7 +215,13 @@ printf '%s\n' "$mode" > "$state_file"
 launched=1
 unlock
 
+# One menu at a time: the notification panel closes when a menu opens (no-op if it is closed).
+swaync-client -cp -sw >/dev/null 2>&1 &
+
 case $mode in
     launcher) /usr/bin/fuzzel || true ;;
     clipboard) clipboard_menu ;;
+    power) "$scripts/power-menu.sh" --run || true ;;
+    network) "$scripts/net-control.sh" --run || true ;;
+    wallpaper) "$scripts/set_wallpaper.sh" --run || true ;;
 esac

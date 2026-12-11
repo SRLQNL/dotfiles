@@ -20,10 +20,12 @@ window-rule {
     open-floating true
 }
 
-// Firefox picture-in-picture.
+// Firefox picture-in-picture: floating in the bottom-right corner, like macOS
+// (float-center-daemon leaves it there; Stage H QA-22).
 window-rule {
     match app-id=r#"firefox$"# title="^Picture-in-Picture$"
     open-floating true
+    default-floating-position x=24 y=24 relative-to="bottom-right"
 }
 
 // Telegram media viewer: maximized tile (dotfiles; float-center-daemon also centres it).

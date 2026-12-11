@@ -43,7 +43,8 @@ binds {
     // Globe/Fn switches EN/RU — preserved exactly as configured by the owner.
     // Side effect (niri fires on Fn press): Fn+arrows also flips the layout. tiny-dfr shows
     // the media layer by default, so Fn is only held for F1–F12.
-    // niri ignores non-spawn binds while locked, so lock.sh switches to EN before locking.
+    // Works on the lock screen too (niri allows switch-layout while locked); lock.sh starts the lock
+    // screen in EN and restores the previous layout after unlock.
     XF86Fn repeat=false { switch-layout "next"; }
 
     // Screen backlight. Two backlights exist: apple-panel-bl (screen) and 228600000.dsi.0

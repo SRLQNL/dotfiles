@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Center floating windows that open fresh. Fix tiling windows with wrong size/position."""
+"""Center floating windows that open fresh. Fix tiling windows with wrong size/position.
+
+Only windows that are floating when they first appear are centred (dialogs, pavucontrol, Happ...):
+niri places them before the app settles its size, so they end up off-centre. Windows that become
+floating later are placed by whoever floated them (Mod+F: toggle-large.sh centres at the final size),
+and Firefox picture-in-picture keeps the corner given by its window rule (Stage H, QA-22).
+"""
 
 import fcntl
 import heapq
@@ -13,9 +19,15 @@ import time
 QUIET_DELAY_SECONDS = 0.15
 
 handled = set()
+first_floating = {}  # window id -> was it floating in its first event?
 pending = {}
 pending_heap = []
 pending_cv = threading.Condition()
+
+# Floating windows that keep the position from their niri window rule (rules.kdl).
+KEEP_POSITION = {
+    ("firefox", "Picture-in-Picture"),
+}
 
 # Tiling windows that need to be maximized and scrolled into view on open.
 FORCE_MAXIMIZE = {
@@ -60,6 +72,8 @@ def actions_for_window(win):
         )
 
     if is_floating:
+        if not first_floating.get(win["id"], False) or (app_id, title) in KEEP_POSITION:
+            return None
         return (["center-window", "--id", win_id],)
 
     return None
@@ -126,9 +140,16 @@ while True:
         except json.JSONDecodeError:
             continue
 
+        if "WindowsChanged" in event:
+            # Initial state burst (daemon start, niri config reload): these windows are not new.
+            for w in event["WindowsChanged"]["windows"]:
+                first_floating.setdefault(w["id"], False)
+            continue
+
         if "WindowOpenedOrChanged" in event:
             win = event["WindowOpenedOrChanged"]["window"]
             win_id = win["id"]
+            first_floating.setdefault(win_id, bool(win.get("is_floating", False)))
             with pending_cv:
                 already_handled = win_id in handled
             if already_handled:
@@ -144,6 +165,7 @@ while True:
             win_id = event["WindowClosed"].get("id")
             if win_id:
                 cancel(win_id)
+                first_floating.pop(win_id, None)
 
     proc.wait()
     # niri event-stream ended (config reload or compositor restart);
@@ -151,5 +173,6 @@ while True:
     with pending_cv:
         handled.clear()
         pending.clear()
+        first_floating.clear()
         pending_cv.notify_all()
     time.sleep(1)
