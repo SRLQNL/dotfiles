@@ -1,6 +1,8 @@
 # Default apps — ported from the Void dotfiles (apps/.config/mimeapps.list).
-# Vivaldi -> Firefox (no aarch64 build); Spotify/Vivaldi schemes dropped (not installed).
+# Vivaldi -> Firefox (no aarch64 build); Vivaldi scheme dropped. spotify: -> Spotifast (user-local AppImage entry, Stage H).
 [Added Associations]
+application/x-shellscript=org.gnome.TextEditor.desktop;
+image/avif=org.gnome.Loupe.desktop;
 application/pdf=firefox.desktop;
 application/json=org.gnome.TextEditor.desktop;
 application/bzip2=org.gnome.FileRoller.desktop;
@@ -54,6 +56,14 @@ text/tab-separated-values=org.gnome.TextEditor.desktop;
 text/x-markdown=org.gnome.TextEditor.desktop;
 
 [Default Applications]
+application/x-shellscript=org.gnome.TextEditor.desktop;
+image/avif=org.gnome.Loupe.desktop;
+image/heic=org.gnome.Loupe.desktop;
+image/jxl=org.gnome.Loupe.desktop;
+x-scheme-handler/tg=org.telegram.desktop.desktop;
+x-scheme-handler/ton=org.telegram.desktop.desktop;
+x-scheme-handler/tonsite=org.telegram.desktop.desktop;
+x-scheme-handler/spotify=spotifast.desktop;
 image/webp=org.gnome.Loupe.desktop;
 application/x-happ=Happ.desktop;
 application/pdf=firefox.desktop;

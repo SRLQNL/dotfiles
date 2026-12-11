@@ -1,0 +1,26 @@
+#!/bin/sh
+# Telegram Desktop launcher for Arch Linux ARM (Stage H, AP-1/AP-2).
+#
+# Why: ALARM's telegram-desktop 7.4.1-2 (built 2026-11-12) is linked against libjxl.so.0.12, but the
+# system has libjxl 0.13 (soname bump 2026-11-20). Arch rebuilt Telegram for 0.13 (7.4.4-2, now 7.5.2-1);
+# the ALARM aarch64 build is stuck at 7.4.1-2. libjxl 0.13 keeps the 0.12 ABI for every symbol Telegram
+# imports (public headers only gained two enum values), so we alias the old soname to the *patched*
+# system library instead of shipping an old, vulnerable libjxl 0.12:
+#   ~/.local/lib/telegram-compat/libjxl.so.0.12         -> /usr/lib/libjxl.so.0.13
+#   ~/.local/lib/telegram-compat/libjxl_threads.so.0.12 -> /usr/lib/libjxl_threads.so.0.13
+# The shim is used only while /usr/bin/Telegram still asks for libjxl.so.0.12, and is created if missing.
+#
+# Delete when ALARM ships a rebuilt Telegram (>= 7.4.4-2, e.g. 7.5.2): `grep -c libjxl.so.0.12 /usr/bin/Telegram`
+# prints 0. Then remove this file, ~/.local/lib/telegram-compat/, and the two overrides in stow/apps:
+# .local/share/applications/org.telegram.desktop.desktop, .local/share/dbus-1/services/org.telegram.desktop.service.
+shim="$HOME/.local/lib/telegram-compat"
+if grep -q 'libjxl\.so\.0\.12' /usr/bin/Telegram 2>/dev/null; then
+  if [ ! -e "$shim/libjxl.so.0.12" ] || [ ! -e "$shim/libjxl_threads.so.0.12" ]; then
+    mkdir -p "$shim"
+    ln -sf /usr/lib/libjxl.so.0.13 "$shim/libjxl.so.0.12"
+    ln -sf /usr/lib/libjxl_threads.so.0.13 "$shim/libjxl_threads.so.0.12"
+  fi
+  export LD_LIBRARY_PATH="$shim${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+export QT_QPA_PLATFORM=wayland
+exec /usr/bin/Telegram "$@"

@@ -1,0 +1,6 @@
+# Overrides /usr/share/dbus-1/services/org.telegram.desktop.service (Exec=/usr/bin/Telegram) so that D-Bus
+# activation (GIO launches of the DBusActivatable .desktop entry, e.g. tg:// links from Firefox) also goes
+# through the libjxl shim wrapper. Delete together with ~/.local/bin/telegram-compat (see its header).
+[D-BUS Service]
+Name=org.telegram.desktop
+Exec=/bin/sh -c 'exec "$HOME/.local/bin/telegram-compat"'

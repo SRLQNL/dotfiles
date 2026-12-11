@@ -1,0 +1,25 @@
+[Desktop Entry]
+# Override of /usr/share/applications/org.telegram.desktop.desktop (Stage H, AP-1): start Telegram through
+# ~/.local/bin/telegram-compat (libjxl soname shim). D-Bus activation (GIO, Firefox tg:// links) goes through
+# ~/.local/share/dbus-1/services/org.telegram.desktop.service. Delete both when the wrapper is deleted.
+Name=Telegram
+Comment=New era of messaging
+TryExec=telegram-compat
+Exec=telegram-compat -- %U
+Icon=org.telegram.desktop
+Terminal=false
+StartupWMClass=TelegramDesktop
+Type=Application
+Categories=Chat;Network;InstantMessaging;Qt;
+MimeType=x-scheme-handler/tg;x-scheme-handler/tonsite;x-scheme-handler/ton;
+Keywords=tg;chat;im;messaging;messenger;sms;tdesktop;
+Actions=quit;
+DBusActivatable=true
+SingleMainWindow=true
+X-GNOME-UsesNotifications=true
+X-GNOME-SingleWindow=true
+
+[Desktop Action quit]
+Exec=telegram-compat -quit
+Name=Quit Telegram
+Icon=application-exit
