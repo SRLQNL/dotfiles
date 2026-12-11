@@ -41,6 +41,8 @@
 
 ```bash
 ~/.config/niri/scripts/media.sh which     # кого выберет клавиша и почему; ничего не делает
+~/.config/niri/scripts/media.sh now       # тот же плеер: имя, статус, название, исполнитель (через \x1f);
+                                          # это показывает «Сейчас играет» на Touch Bar (этап I)
 playerctl -l                               # все плееры
 playerctl -a status                        # их состояние
 ```

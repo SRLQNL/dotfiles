@@ -38,8 +38,9 @@ for s in $(grep -hoE '~/\.config/niri/scripts/[A-Za-z0-9_.-]+' "$STOW"/niri/.con
     rel="${s#\~/}"; f=$(ls "$STOW"/*/"$rel" 2>/dev/null | head -1)
     [[ -n "$f" && -x "$f" ]] && ok "bind script $rel" || bad "bind script $rel missing or not executable"
 done
-grep -qE '^\s*XF86Fn repeat=false( allow-when-locked=true)? \{ switch-layout "next"; \}' "$STOW/niri/.config/niri/hardware.kdl" \
-    && ok "XF86Fn layout switch preserved" || bad "XF86Fn layout bind changed"
+grep -qE '^\s*options "grp:caps_toggle"' "$STOW/niri/.config/niri/hardware.kdl" \
+    && ! grep -qE '^\s*XF86Fn .*switch-layout' "$STOW/niri/.config/niri/hardware.kdl" \
+    && ok "EN/RU on Caps Lock (grp:caps_toggle), Fn free" || bad "layout switch changed: expected grp:caps_toggle and no XF86Fn bind"
 # every brightnessctl call (binds, osd.sh, waybar) names its device: without -d it may pick
 # 228600000.dsi.0, the Touch Bar OLED, which only tiny-dfr may drive. osd.sh's read-only
 # percent_of helper takes the device as "$1" and is only called with the two names below.
@@ -86,16 +87,25 @@ done
 for f in "$STOW"/*/.local/share/applications/*.desktop "$STOW"/session/.config/autostart/*.desktop; do
     [[ -f "$f" ]] && try "desktop-file-validate ${f#$STOW/}" desktop-file-validate --no-hints "$f"
 done
-for f in "$ASAHI"/system/greetd/*.toml "$ASAHI"/system/tiny-dfr/config.toml "$STOW"/shell/.config/starship.toml; do
+for f in "$ASAHI"/system/greetd/*.toml "$ASAHI"/system/tiny-dfr/config.toml "$ASAHI"/system/touchbar/config.toml "$STOW"/shell/.config/starship.toml; do
     [[ -f "$f" ]] && try "toml ${f#$ASAHI/}" python3 -I -c 'import sys,tomllib; tomllib.load(open(sys.argv[1],"rb"))' "$f"
 done
 # tiny-dfr: the same validator system-apply runs before installing (keys, types, every button's
 # Action/icon/Stretch); taken from system-apply so there is one copy of the rules.
 if [[ -f "$ASAHI/system/tiny-dfr/config.toml" ]]; then
-    tdfr_check=$(sed -n '/^import os, sys, tomllib$/,/^EOF$/p' "$ASAHI/scripts/system-apply" | sed '$d')
+    tdfr_check=$(sed -n '/^import os, re, sys, tomllib$/,/^EOF$/p' "$ASAHI/scripts/system-apply" | sed '$d')
     if [[ -n "$tdfr_check" ]]; then
         try "tiny-dfr config valid for 0.3.7 (keys, buttons, icons)" python3 -I -c "$tdfr_check" "$ASAHI/system/tiny-dfr/config.toml"
     else bad "tiny-dfr validator not found in scripts/system-apply"; fi
+fi
+# Stage I: the same validator in --nocturne mode, against the fork's built-in defaults and icons.
+if [[ -f "$ASAHI/system/touchbar/config.toml" && -n "${tdfr_check:-}" ]]; then
+    fork="${TINY_DFR_NOCTURNE:-$HOME/Projects/tiny-dfr-nocturne}"
+    if [[ -f "$fork/share/tiny-dfr/config.toml" ]]; then
+        try "touchbar config valid for the Stage I fork (keys, buttons, widgets, icons)" \
+            python3 -I -c "$tdfr_check" "$ASAHI/system/touchbar/config.toml" --nocturne \
+            "$fork/share/tiny-dfr/config.toml" "$fork/share/tiny-dfr-nocturne/icons"
+    else warn "touchbar: fork not found at $fork (TINY_DFR_NOCTURNE); config checked as TOML only"; fi
 fi
 f="$ASAHI/system/udev/hwdb.d/61-asahi-trackpad.hwdb"
 [[ -f "$f" ]] && { grep -qxF 'evdev:input:b001Cv05ACp0341e*-e0,1,3,*' "$f" && grep -qx ' EVDEV_ABS_35=:::1' "$f" && grep -qx ' EVDEV_ABS_36=:::1' "$f"; } \
@@ -202,6 +212,19 @@ if ((LIVE)); then
     systemctl -q is-active speakersafetyd.service && ok "speakersafetyd active" || bad "speakersafetyd NOT active"
     systemctl -q is-active tiny-dfr.service && ok "tiny-dfr active" || bad "tiny-dfr not active"
     journalctl -b -u tiny-dfr --no-pager -q 2>/dev/null | grep -qi panic && warn "tiny-dfr panicked during this boot" || ok "tiny-dfr: no panics this boot"
+    # Stage I: with the drop-in, tiny-dfr.service runs the fork; check it and its session agent
+    if [[ -e /etc/systemd/system/tiny-dfr.service.d/50-nocturne.conf ]]; then
+        tpid=$(systemctl show -p MainPID --value tiny-dfr.service)
+        tcomm=$(ps -o comm= -p "$tpid" 2>/dev/null || true)
+        [[ $tcomm == tiny-dfr-noctur* ]] && ok "Touch Bar: fork tiny-dfr-nocturne running" \
+            || bad "Touch Bar: drop-in installed but tiny-dfr.service runs '${tcomm:-nothing}'"
+        tsock=$(stat -c '%U:%G %a' /run/tiny-dfr-nocturne/socket 2>/dev/null || echo missing)
+        [[ $tsock == "root:wheel 660" ]] && ok "Touch Bar socket root:wheel 0660" || bad "Touch Bar socket: $tsock"
+        systemctl --user -q is-active touchbar-agent.service && ok "touchbar-agent.service active" \
+            || warn "touchbar-agent.service not running (systemctl --user start touchbar-agent)"
+    else
+        ok "Touch Bar: packaged tiny-dfr (Stage I fork not installed)"
+    fi
     # speakersafetyd 2.0.1 panics ("Invalid sample rate") on the first resume of every boot and is
     # restarted after 1 s in cold-boot mode: known upstream bug, see docs/LIMITATIONS.md (Stage H SR-02)
     n=$(journalctl -b -u speakersafetyd --no-pager -q -o cat 2>/dev/null | grep -c 'panicked' || true)

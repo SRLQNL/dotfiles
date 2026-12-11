@@ -109,7 +109,7 @@ if has session; then
     systemctl --user enable waybar.service swaync.service ssh-agent.socket \
         nm-applet.service polkit-gnome.service cliphist.service wl-clip-persist.service \
         awww.service awww-restore.service float-center.service swayidle.service \
-        upower-activate.service 2>&1 \
+        upower-activate.service touchbar-agent.service 2>&1 \
         | grep -v '^Created symlink' || true
     say "user units enabled (start them with a re-login or docs/INSTALL.md §5)"
 fi

@@ -16,8 +16,8 @@ pidof -q hyprlock && exit 0
 pkill -x -u "$UID" fuzzel 2>/dev/null
 swaync-client -cp -sw >/dev/null 2>&1 &
 
-# Start the lock screen on the first layout (us): the password is usually typed in EN. Fn/Globe still
-# switches layouts on the lock screen (niri allows switch-layout while locked). The layout in use
+# Start the lock screen on the first layout (us): the password is usually typed in EN. Caps Lock still
+# switches layouts on the lock screen (xkb grp:caps_toggle in niri). The layout in use
 # before locking comes back when hyprlock exits (ExecStopPost of the transient unit).
 prev_layout=$(niri msg --json keyboard-layouts 2>/dev/null | jq -r '.current_idx // 0' 2>/dev/null || echo 0)
 [[ "$prev_layout" =~ ^[0-9]+$ ]] || prev_layout=0

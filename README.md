@@ -72,8 +72,8 @@ scripts/check --live
 | Mod+1…5, Mod+U/I | Рабочие столы |
 | Alt+Tab | Последние окна |
 | Mod+S / Mod+Shift+S | Скриншот области / экрана |
-| Fn (🌐) | EN ↔ RU |
-| Touch Bar | свет · ‹ › · −10 ⏮ ⏯ ⏭ +10 · звук · 🎤 DND 🔍; F1–F12 с Fn |
+| Caps Lock | EN ↔ RU (Shift+Caps — Caps Lock) |
+| Touch Bar | свой слой у браузера, терминала, Telegram, Thunar, VS Code, LibreOffice, mpv, Spotifast; справа «Сейчас играет» · ‹ · ☀ · 🔊 · ⏯ с ползунками; остальным — 10 кнопок (экран, медиа, звук, микрофон и DND); F1–F12 с Fn |
 
 ## Документация
 
@@ -105,15 +105,15 @@ scripts/check --live
 
 ## Ограничения
 
-Нет внешних мониторов, Touch ID, аппаратного видео и гибернации (Asahi). Touch Bar — только два слоя без
-контекстных кнопок. Telegram работает через прокладку libjxl, Spotify требует Premium. Полный список с
+Нет внешних мониторов, Touch ID, аппаратного видео и гибернации (Asahi). Touch Bar держится на личном
+форке tiny-dfr: после обновлений его надо пересобирать самому. Telegram работает через прокладку libjxl, Spotify требует Premium. Полный список с
 обходами — [docs/LIMITATIONS.md](asahi/docs/LIMITATIONS.md).
 
 ## Как менять
 
 - **Цвета, шрифты, радиусы.** Правьте `theme/nocturne.toml`, затем запустите `scripts/render-theme` ([docs/UI.md](asahi/docs/UI.md)).
 - **Хоткеи.** `stow/niri/.config/niri/binds.kdl`. niri подхватит изменения сам; проверка — `niri validate`.
-- **Touch Bar.** `system/tiny-dfr/config.toml`, затем `sudo scripts/system-apply tiny-dfr` ([docs/TOUCHBAR.md](asahi/docs/TOUCHBAR.md)).
+- **Touch Bar.** `system/touchbar/config.toml`, затем `sudo scripts/system-apply touchbar` ([docs/TOUCHBAR.md](asahi/docs/TOUCHBAR.md)).
 - **Новый конфиг приложения.** Создайте пакет `stow/<имя>/` и запустите `scripts/apply <имя>`.
 - **После любых правок:** `scripts/check`.
 

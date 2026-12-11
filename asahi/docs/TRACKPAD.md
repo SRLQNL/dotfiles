@@ -25,12 +25,12 @@
 | `1-mac` | adaptive | −0,2 | 0,5 | Ближе к macOS по прокрутке |
 | `2-precise` | adaptive | −0,3 | 0,4 | **Выбран владельцем**: медленное точное наведение |
 | `3-fast` | adaptive | −0,1 | 0,6 | Быстрее курсор |
-| `9-flat` | flat | −0,5 | 1,0 | Без ускорения (для опытов, в цикл Mod+Alt+T не входит) |
+| `9-flat` | flat | −0,5 | 1,0 | Без ускорения (для опытов, в цикл `tp-profile next` не входит) |
 
 ```bash
 ~/.config/niri/scripts/tp-profile list          # * — активный
 ~/.config/niri/scripts/tp-profile set precise   # номер можно не писать
-~/.config/niri/scripts/tp-profile next          # то же, что Mod+Alt+T: baseline → mac → precise → fast
+~/.config/niri/scripts/tp-profile next          # по кругу: baseline → mac → precise → fast (хоткея нет с этапа I)
 ~/.config/niri/scripts/tp-profile off           # без профиля: действуют значения hardware.kdl (те же, что precise)
 ```
 

@@ -4,7 +4,7 @@
 #   tp-profile                 same as `list`
 #   tp-profile list            show the profiles, * marks the active one
 #   tp-profile set <name>      use trackpad-profiles/<name>.kdl (a number prefix may be left out: `mac`)
-#   tp-profile next            cycle baseline → mac → precise → fast (Mod+Alt+T); notifies
+#   tp-profile next            cycle baseline → mac → precise → fast; notifies (no hotkey since Stage I)
 #   tp-profile off             remove the link: the touchpad block in hardware.kdl applies again
 #
 # How: config.kdl has `include optional=true "trackpad.kdl"` right after hardware.kdl. This

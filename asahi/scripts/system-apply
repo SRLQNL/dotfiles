@@ -3,6 +3,14 @@
 #
 # Steps (each is idempotent, backs up what it replaces, validates and rolls back on failure):
 #   tiny-dfr     /etc/tiny-dfr/config.toml (media layer default, pixel shift, no outlines, brightness cap)
+#   touchbar     Stage I "live" Touch Bar: the private fork tiny-dfr-nocturne (built by the owner in
+#                ~/Projects/tiny-dfr-nocturne, or $TINY_DFR_NOCTURNE) -> /usr/local/bin, its icons ->
+#                /usr/local/share/tiny-dfr-nocturne, system/touchbar/config.toml ->
+#                /etc/tiny-dfr-nocturne/config.toml and a drop-in that makes tiny-dfr.service run it.
+#                Validates, backs up, restarts, checks (fork binary running, socket root:wheel 0660,
+#                uinput device, no panic, config accepted) and restores everything on any failure.
+#                The packaged tiny-dfr and /etc/tiny-dfr/config.toml stay installed and untouched.
+#   touchbar-off back to the packaged tiny-dfr: removes the drop-in (backed up), restarts, checks
 #   zram         /etc/systemd/zram-generator.conf + start zram swap (a new size applies after reboot)
 #   faillock     /etc/security/faillock.conf: lock-out after 5 failed logins for 60 s (stock: 3 / 600 s);
 #                PAM stacks untouched
@@ -43,7 +51,7 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 BK="/var/backups/asahi-dotfiles/$STAMP"
 
 [[ $EUID -eq 0 ]] || { echo "system-apply: run with sudo" >&2; exit 1; }
-(($#)) || { sed -n '2,36p' "$0"; exit 2; }
+(($#)) || { sed -n '2,44p' "$0"; exit 2; }
 WORK=$(mktemp -d /run/asahi-system-apply.XXXXXX)      # root-owned, 0700
 trap 'rm -rf -- "$WORK"' EXIT
 
@@ -84,17 +92,41 @@ install_file() { # install_file <staged src> <dst> <mode>   sets CHANGED=1 if it
     say "installed $2"
 }
 
-step_tiny_dfr() {
-    local dst=/etc/tiny-dfr/config.toml src
-    src=$(stage "$SYS/tiny-dfr/config.toml")
-    python3 -I - "$src" <<'EOF' || fail "tiny-dfr config does not match the shipped key types"
-import os, sys, tomllib
-base = tomllib.load(open("/usr/share/tiny-dfr/config.toml", "rb"))
-new = tomllib.load(open(sys.argv[1], "rb"))
+# Validator for tiny-dfr configs, shared by the tiny-dfr and touchbar steps (scripts/check runs the
+# same code: it extracts the block from "import os, sys, tomllib" to EOF).
+#   validate_tdfr <config>                                  packaged tiny-dfr 0.3.7
+#   validate_tdfr <config> --nocturne <base.toml> <icons>   the Stage I fork (extra keys/fields)
+validate_tdfr() {
+    python3 -I - "$@" <<'EOF'
+import os, re, sys, tomllib
+cfg_path = sys.argv[1]
+nocturne = len(sys.argv) > 2 and sys.argv[2] == "--nocturne"
+if nocturne:
+    base = tomllib.load(open(sys.argv[3], "rb"))
+    icon_dirs = [sys.argv[4], "/usr/share/tiny-dfr"]
+else:
+    base = tomllib.load(open("/usr/share/tiny-dfr/config.toml", "rb"))
+    icon_dirs = ["/usr/share/tiny-dfr"]
+new = tomllib.load(open(cfg_path, "rb"))
+extra = {"ExpandedLayerKeys": list, "AppLayers": dict} if nocturne else {}
 for k, v in new.items():
+    if k in extra:
+        assert type(v) is extra[k], f"{k} has the wrong type"
+        continue
     assert k in base and type(v) is type(base[k]), k
     # u32/u8-style options: serde rejects a negative value and tiny-dfr then drops the whole file
     assert not (type(v) is int and v < 0), f"{k} must not be negative"
+if nocturne:
+    # Fn is also the EN/RU key (D32): a double press must never swap the layers
+    assert new.get("DoublePressSwitchLayers", 0) == 0, "DoublePressSwitchLayers must be 0"
+    # OLED wear: bounded brightness, a lower level while only typing, pixel shift on, no outlines
+    act, typ = new.get("ActiveBrightness", base["ActiveBrightness"]), new.get("TypingBrightness", base["TypingBrightness"])
+    assert act <= 200, "ActiveBrightness must be at most 200 (OLED)"
+    assert typ <= act and typ <= 96, "TypingBrightness must be at most 96 and not above ActiveBrightness"
+    assert new.get("EnablePixelShift", True) is True, "EnablePixelShift must stay on (OLED)"
+    assert new.get("ShowButtonOutlines", False) is False, "ShowButtonOutlines must stay off (OLED)"
+    grp = new.get("SocketGroup", "wheel")
+    assert grp.replace("-", "").replace("_", "").isalnum(), "SocketGroup"
 # tiny-dfr 0.3.7 silently drops the whole file on a bad button and panics (static image, no
 # dimming) on a missing icon or empty layer, so check every button. Actions are limited to the
 # key names the shipped config uses: they are known-good serde names of input_linux::Key.
@@ -104,33 +136,91 @@ known = {a for layer in ("MediaLayerKeys", "PrimaryLayerKeys") for b in base[lay
 # serde name = variant name (keys.rs:15, 74, 125-126, 219, 271, 804); tiny-dfr 0.3.7 builds it with
 # features = ["serde"] (Cargo.toml:19) and takes a string or an array (config.rs:40-65, 78).
 known |= {"LeftAlt", "Left", "Right", "Rewind", "FastForward", "DoNotDisturb"}
+if nocturne:
+    # Stage I app layers: modifiers, letters, digits, navigation, F-keys and punctuation; the
+    # same input_linux 0.7.1 variant names (keys.rs: Num0..Num9, LeftCtrl, Grave, Slash, ...).
+    known |= {chr(c) for c in range(ord("A"), ord("Z") + 1)} | {f"Num{d}" for d in range(10)}
+    known |= {f"F{n}" for n in range(1, 25)}
+    known |= {"LeftCtrl", "RightCtrl", "LeftShift", "RightShift", "RightAlt", "LeftMeta",
+              "Up", "Down", "Home", "End", "PageUp", "PageDown", "Tab", "Space", "Enter", "Esc",
+              "Backspace", "Delete", "Insert", "Minus", "Equal", "LeftBrace", "RightBrace",
+              "Semicolon", "Apostrophe", "Grave", "Backslash", "Comma", "Dot", "Slash",
+              "Mute", "Play", "Pause", "Stop", "Prog1", "Prog2"}
 fields = {"Icon", "Svg", "Text", "Theme", "Time", "Battery", "Locale", "Action", "Stretch"}
-for layer in ("MediaLayerKeys", "PrimaryLayerKeys"):
-    if layer not in new:
-        continue
-    assert new[layer], f"{layer} is empty"
-    for i, b in enumerate(new[layer]):
-        where = f"{layer}[{i}]"
+if nocturne:
+    fields |= {"IconOn", "State", "Widget", "IconWidth", "IconHeight"}
+states = {"playing", "mic-muted", "dnd", "muted"}
+widgets = {  # widget -> (icons it loads, may it send keys)
+    "now-playing": (["music_note"], True), "volume-icon": (["volume_off", "volume_mute", "volume_down", "volume_up"], True),
+    "volume": (["volume_off", "volume_mute", "volume_down", "volume_up"], False),
+    "brightness": (["light_mode"], False), "volume-slider": ([], False), "brightness-slider": ([], False),
+    "volume-value": ([], False), "brightness-value": ([], False),
+    "expand": (["chevron_left"], False), "close": (["close"], False)}
+def icon_ok(name):
+    return (isinstance(name, str) and name.replace("_", "").replace("-", "").isalnum()
+            and any(os.path.isfile(f"{d}/{name}.{e}") for d in icon_dirs for e in ("svg", "png")))
+def check_layer(where_layer, buttons):
+    assert isinstance(buttons, list) and buttons, f"{where_layer} is empty"
+    width = sum(b.get("Stretch", 1) for b in buttons if isinstance(b, dict) and type(b.get("Stretch", 1)) is int)
+    assert width <= 256, f"{where_layer} is wider than 256 units"
+    for i, b in enumerate(buttons):
+        where = f"{where_layer}[{i}]"
         assert isinstance(b, dict) and set(b) <= fields, f"{where}: unknown field {set(b) - fields}"
         acts = b.get("Action", [])
         acts = [acts] if isinstance(acts, str) else acts
         assert isinstance(acts, list) and all(a in known for a in acts), f"{where}: unknown Action {acts}"
-        assert type(b.get("Stretch", 1)) is int and b.get("Stretch", 1) >= 1, f"{where}: Stretch"
+        assert type(b.get("Stretch", 1)) is int and 1 <= b.get("Stretch", 1) <= 64, f"{where}: Stretch"
         assert not ({"Time", "Battery"} & set(b)), f"{where}: Time/Battery not allowed (redraw cost, panics)"
         # Theme: icon looked up in an XDG theme, a miss panics; only the shipped icons are allowed
         assert "Theme" not in b, f"{where}: Theme not allowed (use icons from /usr/share/tiny-dfr)"
-        for fld in ("Icon", "Svg", "Text", "Locale"):
+        for fld in ("Icon", "Svg", "Text", "Locale", "IconOn", "State", "Widget"):
             assert type(b.get(fld, "")) is str, f"{where}: {fld} must be a string"
+        for fld in ("IconWidth", "IconHeight"):
+            assert type(b.get(fld, 48)) is int and 8 <= b.get(fld, 48) <= 60, f"{where}: {fld} 8..60"
         kinds = [f for f in ("Text", "Icon", "Svg") if f in b]
-        assert len(kinds) <= 1, f"{where}: more than one of Text/Icon"
-        if kinds and kinds[0] != "Text" and "Theme" not in b:
-            icon = b[kinds[0]]
-            assert any(os.path.isfile(f"/usr/share/tiny-dfr/{icon}.{e}") for e in ("svg", "png")), \
-                f"{where}: no icon {icon} in /usr/share/tiny-dfr"
+        if "Widget" in b:
+            w = b["Widget"]
+            assert w in widgets, f"{where}: unknown Widget {w}"
+            assert not ({"Text", "State", "IconOn"} & set(b)), f"{where}: a Widget takes only Icon/Action/Stretch"
+            needs, keys_ok = widgets[w]
+            assert keys_ok or not acts, f"{where}: Widget {w} must not have an Action"
+            for icon in ([b["Icon"]] if "Icon" in b else needs):
+                assert icon_ok(icon), f"{where}: no icon {icon}"
+            continue
+        if "State" in b or "IconOn" in b:
+            assert b.get("State") in states, f"{where}: State must be one of {sorted(states)}"
+            assert "Icon" in b and "IconOn" in b and "Text" not in b, f"{where}: State needs Icon and IconOn"
+        if nocturne and set(kinds) == {"Text", "Icon"}:  # the fork draws an icon with a label (SVG only)
+            assert any(os.path.isfile(f"{d}/{b['Icon']}.svg") for d in icon_dirs), f"{where}: Icon with Text needs an SVG"
+        else:
+            assert len(kinds) <= 1, f"{where}: more than one of Text/Icon"
+        for fld in ("Icon", "Svg", "IconOn"):
+            if fld in b:
+                assert icon_ok(b[fld]), f"{where}: no icon {b[fld]} in {icon_dirs}"
         assert kinds or not acts, f"{where}: a spacer must not have an Action"
+for layer in ("MediaLayerKeys", "PrimaryLayerKeys", "ExpandedLayerKeys"):
+    if layer in new:
+        check_layer(layer, new[layer])
+assert len(new.get("AppLayers", {})) <= 64, "more than 64 AppLayers"
+for name, buttons in new.get("AppLayers", {}).items():
+    assert name != "default" and re.fullmatch(r"[a-z][a-z0-9-]{0,31}", name), f"AppLayers: bad name {name!r}"
+    check_layer(f"AppLayers.{name}", buttons)
+if nocturne and new.get("AppLayers"):
+    assert "ExpandedLayerKeys" in new, "app layers need ExpandedLayerKeys (the panel behind the expand button)"
 EOF
+}
+
+step_tiny_dfr() {
+    local dst=/etc/tiny-dfr/config.toml src
+    src=$(stage "$SYS/tiny-dfr/config.toml")
+    validate_tdfr "$src" || fail "tiny-dfr config does not match the shipped key types"
     install_file "$src" "$dst" 644
     ((CHANGED)) || return 0
+    if [[ -e $TB_DROPIN ]]; then
+        # the Stage I fork runs and reads /etc/tiny-dfr-nocturne/config.toml; nothing to restart
+        say "tiny-dfr.service runs the Stage I fork; this file is used after 'system-apply touchbar-off'"
+        return 0
+    fi
     systemctl restart tiny-dfr.service
     sleep 3
     if ! systemctl -q is-active tiny-dfr.service \
@@ -141,6 +231,140 @@ EOF
         fail "tiny-dfr rolled back; see journalctl -u tiny-dfr"
     fi
     say "tiny-dfr running with the new config"
+}
+
+# ---- Stage I: the "live" Touch Bar (private fork tiny-dfr-nocturne) ----
+TB_BIN=/usr/local/bin/tiny-dfr-nocturne
+TB_SHARE=/usr/local/share/tiny-dfr-nocturne
+TB_CONF=/etc/tiny-dfr-nocturne/config.toml
+TB_DROPIN=/etc/systemd/system/tiny-dfr.service.d/50-nocturne.conf
+TB_SOCK=/run/tiny-dfr-nocturne/socket
+
+tb_running_exe() { # the binary tiny-dfr.service runs now (empty if not running)
+    local pid; pid=$(systemctl show -p MainPID --value tiny-dfr.service)
+    [[ $pid =~ ^[1-9][0-9]*$ ]] && readlink "/proc/$pid/exe" || true
+}
+
+tb_journal() { # this run of the service only
+    local inv; inv=$(systemctl show -p InvocationID --value tiny-dfr.service)
+    [[ -n $inv ]] && journalctl -q --no-pager "_SYSTEMD_INVOCATION_ID=$inv" 2>/dev/null || true
+}
+
+tb_check_fork() { # 0 if the fork runs healthy with our config
+    local why="" exe st
+    systemctl -q is-active tiny-dfr.service || why="service not active"
+    exe=$(tb_running_exe)
+    [[ -z $why && $exe != "$TB_BIN" ]] && why="running $exe instead of $TB_BIN"
+    [[ -z $why ]] && tb_journal | grep -q 'panicked at' && why="panic in the journal"
+    [[ -z $why ]] && tb_journal | grep -q 'using the built-in defaults' && why="the fork rejected the config"
+    # a reload loop (seen once: the watch fired on its own read) burns CPU and redraws all the time
+    [[ -z $why ]] && (($(tb_journal | grep -c 'config: reloaded') > 1)) && why="config reload loop"
+    if [[ -z $why ]]; then
+        st=$(stat -c '%U:%G %a %F' "$TB_SOCK" 2>/dev/null) || st="missing"
+        [[ $st == "root:wheel 660 socket" ]] || why="socket $TB_SOCK: $st"
+    fi
+    [[ -z $why ]] && ! grep -q 'Dynamic Function Row Virtual Input Device' /proc/bus/input/devices \
+        && why="uinput device missing"
+    [[ -z $why ]] && return 0
+    say "check failed: $why"
+    return 1
+}
+
+tb_put_back() { # tb_put_back <abs path>: this run's backup back in place by rename; never aborts
+    local p=$1
+    if [[ -e "$BK$p" || -L "$BK$p" ]]; then
+        { rm -rf -- "$p.asahi-rb" && cp -a -- "$BK$p" "$p.asahi-rb" && rm -rf -- "$p" && mv -- "$p.asahi-rb" "$p"; } \
+            || say "could not restore $p — copy it back from $BK$p"
+    elif [[ -e "$BK$p.absent" ]]; then
+        rm -rf -- "$p" || say "could not remove $p"
+    fi
+}
+
+tb_rollback() { # everything this run replaced back, service restarted; keeps going on errors
+    local f
+    say "rolling back the touchbar step"
+    systemctl stop tiny-dfr.service || true   # nothing may hold the old binary or icons
+    for f in "$TB_BIN" "$TB_CONF" "$TB_DROPIN" "$TB_SHARE"; do tb_put_back "$f"; done
+    systemctl daemon-reload || true
+    # a binary that crashed at once may have hit the start limit: clear it, or start is refused
+    systemctl reset-failed tiny-dfr.service 2>/dev/null || true
+    systemctl start tiny-dfr.service || true
+    sleep 3
+    if systemctl -q is-active tiny-dfr.service; then say "tiny-dfr back: $(tb_running_exe)"
+    else say "tiny-dfr is NOT running after the rollback: journalctl -u tiny-dfr"; fi
+}
+
+step_touchbar() {
+    local fork home bin base conf dropin f n=0 changed=0
+    home=$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)
+    fork="${TINY_DFR_NOCTURNE:-$home/Projects/tiny-dfr-nocturne}"
+    [[ -f "$fork/target/release/tiny-dfr" ]] \
+        || fail "no fork build in $fork (cd $fork && cargo build --release; or set TINY_DFR_NOCTURNE)"
+    bin=$(stage "$fork/target/release/tiny-dfr")
+    [[ $(head -c 4 "$bin" | od -An -c | tr -d ' ') == '177ELF' ]] || fail "$fork/target/release/tiny-dfr is not an ELF binary"
+    base=$(stage "$fork/share/tiny-dfr/config.toml")
+    conf=$(stage "$SYS/touchbar/config.toml")
+    dropin=$(stage "$SYS/touchbar/tiny-dfr.service.d/50-nocturne.conf")
+    mkdir -p "$WORK/share/icons"
+    for f in "$fork"/share/tiny-dfr-nocturne/icons/*.svg; do
+        [[ -f $f && ! -L $f ]] || fail "$f is not a regular file — refusing"
+        cp -P -- "$f" "$WORK/share/icons/" && n=$((n + 1))
+    done
+    ((n > 0)) || fail "no icons in $fork/share/tiny-dfr-nocturne/icons"
+    for f in LICENSE LICENSE.material NOTICE; do
+        cp -- "$(stage "$fork/$f")" "$WORK/share/$f"
+    done
+    validate_tdfr "$conf" --nocturne "$base" "$WORK/share/icons" || fail "touchbar config invalid — nothing installed"
+    getent group "$(python3 -I -c 'import sys,tomllib; print(tomllib.load(open(sys.argv[1],"rb")).get("SocketGroup","wheel"))' "$conf")" >/dev/null \
+        || fail "SocketGroup does not exist"
+
+    # back up every path this step may replace (the icon dir as a whole)
+    for f in "$TB_BIN" "$TB_CONF" "$TB_DROPIN"; do backup "$f"; done
+    backup "$TB_SHARE"
+    # an unchanged binary is left alone (replacing it would show the running one as "(deleted)")
+    if ! cmp -s "$bin" "$TB_BIN"; then
+        changed=1
+        install -D -m 755 -o root -g root "$bin" "$TB_BIN.asahi-new" && mv -f -- "$TB_BIN.asahi-new" "$TB_BIN" \
+            || { tb_rollback; fail "cannot install $TB_BIN"; }
+    fi
+    if ! diff -rq "$WORK/share" "$TB_SHARE" >/dev/null 2>&1; then
+        changed=1
+        rm -rf -- "$TB_SHARE.asahi-new"
+        cp -r -- "$WORK/share" "$TB_SHARE.asahi-new" && chown -R root:root "$TB_SHARE.asahi-new" \
+            && chmod -R u=rwX,go=rX "$TB_SHARE.asahi-new" && rm -rf -- "$TB_SHARE" \
+            && mv -- "$TB_SHARE.asahi-new" "$TB_SHARE" || { tb_rollback; fail "cannot install $TB_SHARE"; }
+    fi
+    install_file "$conf" "$TB_CONF" 644; ((CHANGED)) && changed=1
+    install_file "$dropin" "$TB_DROPIN" 644; ((CHANGED)) && changed=1
+    if ((changed == 0)) && tb_check_fork; then
+        say "touchbar: already installed and running"
+        return 0
+    fi
+    systemctl daemon-reload
+    systemctl reset-failed tiny-dfr.service 2>/dev/null || true
+    systemctl restart tiny-dfr.service
+    sleep 3
+    if ! tb_check_fork; then
+        tb_journal | tail -n 15 | sed 's/^/   /'
+        tb_rollback
+        fail "touchbar rolled back; see journalctl -u tiny-dfr"
+    fi
+    say "touchbar: $(tb_running_exe) running, socket $TB_SOCK ($(stat -c '%U:%G %a' "$TB_SOCK"))"
+    say "start the session agent as the user: systemctl --user start touchbar-agent.service"
+}
+
+step_touchbar_off() {
+    if [[ ! -e $TB_DROPIN ]]; then say "touchbar: drop-in not installed; packaged tiny-dfr runs"; return 0; fi
+    backup "$TB_DROPIN"
+    rm -f -- "$TB_DROPIN"
+    systemctl daemon-reload
+    systemctl restart tiny-dfr.service
+    sleep 3
+    if ! systemctl -q is-active tiny-dfr.service || [[ $(tb_running_exe) != /usr/bin/tiny-dfr ]]; then
+        restore "$TB_DROPIN"; systemctl daemon-reload; systemctl restart tiny-dfr.service
+        fail "packaged tiny-dfr did not start — the fork is back"
+    fi
+    say "packaged tiny-dfr running ($(tb_running_exe)); the fork files stay in $TB_BIN, $TB_SHARE, $TB_CONF"
 }
 
 step_zram() {
@@ -380,6 +604,8 @@ step_greetd_disable() {
 for s in "$@"; do
     case "$s" in
         tiny-dfr) step_tiny_dfr ;;
+        touchbar) step_touchbar ;;
+        touchbar-off) step_touchbar_off ;;
         zram) step_zram ;;
         faillock) step_faillock ;;
         network) step_network ;;

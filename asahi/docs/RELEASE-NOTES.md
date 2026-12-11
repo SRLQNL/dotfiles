@@ -6,6 +6,14 @@
 Рабочий стол на niri для MacBook Pro 13″ M1 (J293, Touch Bar) с Arch Linux ARM + Asahi ALARM. Перенос
 предпочтений из старых dotfiles (Void, runit, NVIDIA) и восемь этапов доводки на живой машине.
 
+## После выпуска: этап I — живая Touch Bar (2026-12-11)
+
+Контекстная Touch Bar на личном форке tiny-dfr: свой слой у браузера, терминала (с Claude Code), Telegram, Thunar,
+VS Code, LibreOffice, mpv и Spotifast; справа «Сейчас играет», яркость и громкость с ползунками, ⏯ и «‹» с полной
+системной панелью; значки ▶/⏸, микрофона и DND живые. Форк ставится `sudo scripts/system-apply touchbar` и снимается
+`touchbar-off` (пакетный tiny-dfr и конфиг этапа H не тронуты). Подробно — `TOUCHBAR.md`, решения D50–D55.
+Тег (например `asahi-v1.1.0`) ставит владелец.
+
 ## Главное
 
 - **niri 26.04** с темой Nocturne из одного файла токенов: waybar, swaync, fuzzel, foot, GTK 3/4, hyprlock,

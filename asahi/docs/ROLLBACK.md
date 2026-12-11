@@ -61,7 +61,18 @@ sudo chown -R "$USER": /opt/happ && sudo chmod 777 /opt/happ/bin/core/routing
 ```
 Точные прежние права: `/var/backups/asahi-dotfiles/20261208-173840/opt/happ-perms.txt`.
 
-**Touch Bar.** Удалить файл, и останутся заводские настройки:
+**Touch Bar, этап I (форк tiny-dfr-nocturne).** Вернуть пакетный tiny-dfr с раскладкой этапа H одной командой
+(удаляет drop-in, перезапускает службу, проверяет; файлы форка остаются и вернутся `system-apply touchbar`):
+```bash
+sudo scripts/system-apply touchbar-off
+# вручную: sudo rm /etc/systemd/system/tiny-dfr.service.d/50-nocturne.conf && sudo systemctl daemon-reload && sudo systemctl restart tiny-dfr
+```
+Агент сам не запустится без форка (`ConditionPathExists`); выключить совсем: `systemctl --user disable --now touchbar-agent`.
+Прежнюю версию форка: `/var/backups/asahi-dotfiles/<время>/usr/local/...` и `etc/tiny-dfr-nocturne/` от нужного
+запуска `system-apply touchbar`; при неудачной установке шаг возвращает их сам. Полностью удалить форк:
+`touchbar-off`, затем `sudo rm -r /usr/local/bin/tiny-dfr-nocturne /usr/local/share/tiny-dfr-nocturne /etc/tiny-dfr-nocturne`.
+
+**Touch Bar пакета (этап H и раньше).** Удалить файл, и останутся заводские настройки:
 ```bash
 sudo rm /etc/tiny-dfr/config.toml && sudo systemctl restart tiny-dfr
 ```
@@ -92,6 +103,9 @@ sudo rm /etc/tiny-dfr/config.toml && sudo systemctl restart tiny-dfr
 | Клик мимо fuzzel (D37) | `keyboard-focus=exclusive` в `theme/templates/fuzzel/.config/fuzzel/fuzzel.ini.tmpl`, `scripts/render-theme` |
 | Медиаклавиши через `media.sh` (D38) | Вернуть в `binds.kdl` строки `playerctl play-pause` и т. д. из git (`git log -p -- asahi/stow/niri/.config/niri/binds.kdl`) |
 | Touch Bar 17 кнопок (D39) | `git checkout 5b59287 -- asahi/system/tiny-dfr/config.toml && sudo scripts/system-apply tiny-dfr` (или файл из `/var/backups/asahi-dotfiles/20261211-090821/`). При панике tiny-dfr шаг сам вернёт прежний файл |
+| Живая Touch Bar (D50–D55) | `sudo scripts/system-apply touchbar-off` — пакетный tiny-dfr с конфигом этапа H. Скрипты: `osd.sh` (`volume/screen set`), `media.sh now` и бинд `XF86Launch5` можно оставить — без агента их никто не вызывает |
+| Раскладка на Caps Lock (D55) | Вернуть из git `stow/niri/.config/niri/hardware.kdl` и `theme/templates/_system/greetd/niri-greeter.kdl.tmpl` (бинд `XF86Fn`), `scripts/render-theme`, `sudo scripts/system-apply greeter` |
+| Хоткей профиля трекпада | Вернуть строку `Mod+Alt+T … tp-profile next` в `hardware.kdl` из git |
 | Индикатор при DND (D40) | Убрать `-h boolean:SWAYNC_BYPASS_DND:true` из `osd.sh` и `net-control.sh` |
 | `popup_alpha` (D41) | `popup_alpha = "1.0"` в `theme/nocturne.toml`, `scripts/render-theme`, `systemctl --user restart waybar` (вернутся чёрные углы) |
 | faillock 5 / 60 с (D42) | `sudo cp /var/backups/asahi-dotfiles/20261211-014909/etc/security/faillock.conf /etc/security/` |

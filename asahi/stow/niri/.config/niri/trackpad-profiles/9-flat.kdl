@@ -1,5 +1,5 @@
 // trackpad profile: flat — no acceleration at all (flat -0.5), for comparison
-// Switch: ~/.config/niri/scripts/tp-profile (or Mod+Alt+T cycles). Background: asahi/docs/stage-g/TRACKPAD.md.
+// Switch: ~/.config/niri/scripts/tp-profile (no hotkey since Stage I). Background: asahi/docs/stage-g/TRACKPAD.md.
 // niri replaces the whole touchpad section from an include, so every flag is repeated here.
 input {
     touchpad {

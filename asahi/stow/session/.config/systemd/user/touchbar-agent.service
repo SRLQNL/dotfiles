@@ -1,0 +1,16 @@
+[Unit]
+Description=Touch Bar agent: app layers, now playing and levels for tiny-dfr-nocturne (Stage I)
+Documentation=file://%h/Projects/dotfiles/asahi/docs/TOUCHBAR.md
+PartOf=graphical-session.target
+After=graphical-session.target swaync.service
+Requisite=graphical-session.target
+# Without the fork (rolled back to the packaged tiny-dfr) there is nobody to talk to.
+ConditionPathExists=/usr/local/bin/tiny-dfr-nocturne
+
+[Service]
+ExecStart=/usr/bin/python3 -I %h/.config/niri/scripts/touchbar-agent.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

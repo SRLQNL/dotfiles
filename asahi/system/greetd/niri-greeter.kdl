@@ -12,6 +12,8 @@ input {
     keyboard {
         xkb {
             layout "us,ru"
+            // Caps Lock switches EN/RU, Shift+Caps Lock = Caps Lock, as in the session.
+            options "grp:caps_toggle"
         }
     }
     // Same trackpad feel as the session (stow/niri hardware.kdl).
@@ -51,10 +53,6 @@ layout {
     }
 }
 
-// Globe/Fn switches EN/RU, as in the session (no xkb toggle option on purpose).
-binds {
-    XF86Fn repeat=false { switch-layout "next"; }
-}
 
 // ReGreet is the only window: show it full screen.
 window-rule {
