@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Center floating windows that open fresh. Fix tiling windows with wrong size/position.
 
-Only windows that are floating when they first appear are centred (dialogs, pavucontrol, Happ...):
+Only windows that are floating when they first appear are centred (dialogs, pavucontrol...):
 niri places them before the app settles its size, so they end up off-centre. Windows that become
 floating later are placed by whoever floated them (Mod+F: toggle-large.sh centres at the final size),
 and Firefox picture-in-picture keeps the corner given by its window rule (Stage H, QA-22).

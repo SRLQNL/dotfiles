@@ -14,10 +14,11 @@ window-rule {
     open-floating true
 }
 
-// Happ (VPN GUI, min size ~1000x640): floating so it never forces a full-width column.
+// Happ (VPN GUI): a normal full-width tile like every other window (owner, 2026-12-11; it was
+// floating since stage A). Explicit, because niri floats fixed-size windows on its own.
 window-rule {
     match app-id=r#"^[Hh]app$"#
-    open-floating true
+    open-floating false
 }
 
 // Firefox picture-in-picture: floating in the bottom-right corner, like macOS
