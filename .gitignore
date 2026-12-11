@@ -67,3 +67,5 @@ hosts/desktop-srl/scripts/ru-vps-restore.sh
 asahi/docs/research/
 # Stage G raw agent reports and measurements: local only (live-machine detail)
 asahi/docs/stage-g/raw/
+# Stage H raw agent reports, screenshots and measurements: local only (live-machine detail)
+asahi/docs/stage-h/raw/
