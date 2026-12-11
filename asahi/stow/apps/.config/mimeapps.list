@@ -1,5 +1,5 @@
 # Default apps — ported from the Void dotfiles (apps/.config/mimeapps.list).
-# Vivaldi -> Firefox (no aarch64 build); Vivaldi scheme dropped. spotify: -> Spotifast (user-local AppImage entry, Stage H).
+# Vivaldi -> Firefox (no aarch64 build); Vivaldi scheme dropped. spotify: -> Spotifast (AUR spotifast-bin, packages/aur.txt).
 [Added Associations]
 application/x-shellscript=org.gnome.TextEditor.desktop;
 image/avif=org.gnome.Loupe.desktop;

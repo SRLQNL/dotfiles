@@ -8,7 +8,8 @@
 #
 # The change runs first, the popup after it, so the popup never delays the action. One
 # swaync popup with a progress bar replaces itself (x-canonical-private-synchronous); swaync
-# keeps app "OSD" out of the notification history (swaync config.json). No popup under DND.
+# keeps app "OSD" out of the notification history (swaync config.json). Shown under DND too, like
+# the macOS HUD in Focus (SWAYNC_BYPASS_DND, swaync >= 0.12; QA-H-05).
 # The screen backlight device is always pinned: 228600000.dsi.0 is the Touch Bar OLED and
 # only tiny-dfr may write it.
 set -u
@@ -17,6 +18,7 @@ notify() { # notify <icon> <title> [percent]   (no percent: no progress bar)
     local bar=() body=""
     [[ -n "${3:-}" ]] && { bar=(-h "int:value:$3"); body="$3 %"; }
     notify-send -a OSD -u low -t 1200 -i "$1" -h string:x-canonical-private-synchronous:osd \
+        -h boolean:SWAYNC_BYPASS_DND:true \
         "${bar[@]}" "$2" "$body" 2>/dev/null || true
 }
 

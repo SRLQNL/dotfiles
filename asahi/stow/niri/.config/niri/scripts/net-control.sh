@@ -11,7 +11,10 @@ set -euo pipefail
 [[ "${1:-}" == "--run" ]] || exec "${0%/*}/fuzzel-menu.sh" network
 
 run() { if [[ -n "${MENU_DRY_RUN:-}" ]]; then echo "DRY-RUN: $*"; else "$@"; fi; }
-notify() { notify-send -a "Network" "Network" "$1"; }
+# Answers to a menu pick show even under Do Not Disturb: the user just asked for them (swaync >= 0.12
+# hint; QA-H-05).
+BYPASS=(-h boolean:SWAYNC_BYPASS_DND:true)
+notify() { notify-send "${BYPASS[@]}" -a "Network" "Network" "$1"; }
 
 if ip link show happ-xray >/dev/null 2>&1; then VPN="ON"; else VPN="OFF"; fi
 DAEMON=$(systemctl is-active happd.service 2>/dev/null || true)
@@ -32,10 +35,10 @@ case "$selected" in
         notify "VPN tunnel: $VPN · happd: ${DAEMON:-unknown}" ;;
     "Check public IP"*)
         # Say at once that something is happening; the answer replaces this popup (up to 5 s).
-        id=$(notify-send -p -a "Network" "Network" "Checking public IP…" 2>/dev/null || true)
+        id=$(notify-send -p "${BYPASS[@]}" -a "Network" "Network" "Checking public IP…" 2>/dev/null || true)
         if [[ -n "${MENU_DRY_RUN:-}" ]]; then sleep 1; ip="DRY-RUN (not queried)"
         else ip=$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || echo "no answer"); fi
-        notify-send ${id:+-r "$id"} -a "Network" "Network" "Public IP: $ip (VPN $VPN)" ;;
+        notify-send ${id:+-r "$id"} "${BYPASS[@]}" -a "Network" "Network" "Public IP: $ip (VPN $VPN)" ;;
     *"edit")
         run setsid -f nm-connection-editor >/dev/null 2>&1 ;;
 esac

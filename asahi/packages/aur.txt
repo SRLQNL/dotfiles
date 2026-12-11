@@ -9,3 +9,9 @@ phinger-cursors         # cursor theme phinger-cursors-light
 # Microsoft's official arm64 build of VS Code. Proprietary, telemetry on by default, updated only
 # when the AUR maintainer bumps it. Review the PKGBUILD (source URL must be update.code.visualstudio.com).
 visual-studio-code-bin  # VS Code (owner app); keyring: ~/.vscode/argv.json "password-store": "gnome-libsecret"
+
+# Binary AUR package (exception, owner's app, Stage H): Spotify client. The PKGBUILD is the upstream
+# author's (crmne/spotifast): GitHub release tarball pinned by sha256, the .install only prints text.
+# Plays through Spotify Soloist (official arm64 player; needs Premium, set up inside the app), because
+# Spotify refuses librespot's audio keys for this account (docs/stage-h, librespot #1649).
+spotifast-bin           # Spotify GUI (native aarch64, MPRIS "spotifast", spotify: links)

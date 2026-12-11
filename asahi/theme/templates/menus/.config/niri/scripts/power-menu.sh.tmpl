@@ -12,8 +12,10 @@
 # (owner, Stage H): "Cancel" is the first row and preselected, so a stray or doubled Enter cancels;
 # the question closes itself after 15 s. Logout then skips niri's own Enter-to-confirm dialog.
 # The confirm step MUST keep the menu's width, pads, line-height and font: then a second click on
-# "Shutdown"/"Reboot" (double-click) lands on the question line or on Cancel, never on the
-# confirming row (measured, docs/stage-h raw report 04).
+# "Shutdown"/"Reboot" (double-click) lands on the question line or on Cancel (measured, docs/stage-h
+# raw report 04). "Logout" sits lower, and its double-click CAN land on the "Log out" row (fuzzel acts
+# on release at the last position the pointer moved to; QA-H-01). So confirm() also ignores a pick
+# made less than 0.5 s after the question appeared: that is the tail of a double-click, not an answer.
 # MENU_DRY_RUN=1: print the action instead of running it (live tests).
 set -eu
 
@@ -50,9 +52,11 @@ selection=$(printf 'Shutdown\nReboot\nLogout\nSuspend\n' \
         --override='main.font={{ui}}:size=15') || exit 0
 
 # confirm QUESTION VERB: true only if VERB was picked. Escape, right click, focus loss (lock,
-# screenshot UI), another menu key, a typed string that matches nothing, or 15 s = no.
+# screenshot UI), another menu key, a typed string that matches nothing, 15 s, or a pick within
+# 0.5 s of the question opening (double-click on the main menu) = no.
 confirm() {
     still_mine || return 1
+    t0=$(date +%s%N)
     answer=$(printf 'Cancel\n%s\n' "$2" \
         | timeout 15 fuzzel --dmenu \
             --prompt="$1  " \
@@ -67,7 +71,8 @@ confirm() {
             --inner-pad=0 \
             --line-height=40 \
             --override='main.font={{ui}}:size=15') || return 1
-    [ "$answer" = "$2" ]
+    [ "$answer" = "$2" ] || return 1
+    [ $((($(date +%s%N) - t0) / 1000000)) -ge 500 ]
 }
 
 case $selection in
