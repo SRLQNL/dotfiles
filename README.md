@@ -73,7 +73,7 @@ scripts/check --live
 | Alt+Tab | Последние окна |
 | Mod+S / Mod+Shift+S | Скриншот области / экрана |
 | Caps Lock | EN ↔ RU (Shift+Caps — Caps Lock) |
-| Touch Bar | яркость · медиа · звук · микрофон и лаунчер; F1–F12 с Fn |
+| Touch Bar | микрофон · яркость · медиа (⏯ в середине) · звук · лаунчер; F1–F12 с Fn |
 
 ## Документация
 

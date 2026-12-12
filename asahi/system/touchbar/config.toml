@@ -17,12 +17,19 @@ AdaptiveBrightness = false
 ActiveBrightness = 160
 TypingBrightness = 64
 
-# The stock media keys without the keyboard light, in 4 groups with wide gaps (owner, 2026-12-12):
-# screen | media | sound | mic, launcher (search at the far right).
+# The stock media keys without the keyboard light (owner, 2026-12-12), mirrored around play/pause,
+# which sits exactly in the middle of the bar: mic | screen | media | sound | launcher.
+# 36 units: as much to the left of play/pause as to the right (17 + 2 + 17), so
+# change spacers in pairs. The brightness pair is one unit narrower per side than the volume
+# triple, hence 4-unit gaps around it and 3-unit gaps around the volume. The empty unit at each
+# end keeps a finger on Esc or Touch ID off the mic and the launcher.
 MediaLayerKeys = [
+    { Stretch = 1 },
+    { Icon = "mic_off",         Action = "MicMute",        Stretch = 2 },
+    { Stretch = 4 },
     { Icon = "brightness_low",  Action = "BrightnessDown", Stretch = 2 },
     { Icon = "brightness_high", Action = "BrightnessUp",   Stretch = 2 },
-    { Stretch = 3 },
+    { Stretch = 4 },
     { Icon = "fast_rewind",     Action = "PreviousSong",   Stretch = 2 },
     { Icon = "play_pause",      Action = "PlayPause",      Stretch = 2 },
     { Icon = "fast_forward",    Action = "NextSong",       Stretch = 2 },
@@ -31,6 +38,6 @@ MediaLayerKeys = [
     { Icon = "volume_down",     Action = "VolumeDown",     Stretch = 2 },
     { Icon = "volume_up",       Action = "VolumeUp",       Stretch = 2 },
     { Stretch = 3 },
-    { Icon = "mic_off",         Action = "MicMute",        Stretch = 2 },
-    { Icon = "search",          Action = "Search",         Stretch = 2 }
+    { Icon = "search",          Action = "Search",         Stretch = 2 },
+    { Stretch = 1 }
 ]
