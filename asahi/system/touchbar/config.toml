@@ -1,11 +1,9 @@
 # /etc/tiny-dfr-nocturne/config.toml — Touch Bar. Installed by `sudo scripts/system-apply touchbar`
-# (validated first). Settings only: the layout is the stock tiny-dfr one, built into the daemon
-# (MediaLayerKeys / PrimaryLayerKeys are not overridden). The owner does not use the Touch Bar
-# (2026-12-12, D57), so there are no app layers, widgets, session agent or control socket; the
-# private fork stays only for its extra OLED protection (TypingBrightness, no drawing while dark).
+# (validated first). Stock tiny-dfr buttons and icons, only regrouped. The owner does not use the
+# Touch Bar (2026-12-12, D57), so there are no app layers, widgets, session agent or control socket;
+# the private fork stays only for its extra OLED protection (TypingBrightness, no drawing while dark).
 
-# Stock media layer: screen light −/+, mic, search, keyboard light −/+, previous, play, next, mute,
-# volume −/+. Fn shows F1–F12. `false` would show F1–F12 and put the media keys on Fn.
+# Media layer first, Fn shows F1–F12 (PrimaryLayerKeys is not overridden). `false` would swap them.
 MediaLayerDefault = true
 DoublePressSwitchLayers = 0
 
@@ -18,3 +16,21 @@ EnablePixelShift = true
 AdaptiveBrightness = false
 ActiveBrightness = 160
 TypingBrightness = 64
+
+# The stock media keys without the keyboard light, in 4 groups with wide gaps (owner, 2026-12-12):
+# screen | media | sound | mic, launcher (search at the far right).
+MediaLayerKeys = [
+    { Icon = "brightness_low",  Action = "BrightnessDown", Stretch = 2 },
+    { Icon = "brightness_high", Action = "BrightnessUp",   Stretch = 2 },
+    { Stretch = 3 },
+    { Icon = "fast_rewind",     Action = "PreviousSong",   Stretch = 2 },
+    { Icon = "play_pause",      Action = "PlayPause",      Stretch = 2 },
+    { Icon = "fast_forward",    Action = "NextSong",       Stretch = 2 },
+    { Stretch = 3 },
+    { Icon = "volume_off",      Action = "Mute",           Stretch = 2 },
+    { Icon = "volume_down",     Action = "VolumeDown",     Stretch = 2 },
+    { Icon = "volume_up",       Action = "VolumeUp",       Stretch = 2 },
+    { Stretch = 3 },
+    { Icon = "mic_off",         Action = "MicMute",        Stretch = 2 },
+    { Icon = "search",          Action = "Search",         Stretch = 2 }
+]
