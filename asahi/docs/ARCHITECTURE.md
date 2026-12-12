@@ -65,7 +65,7 @@ MacBook Pro 13″ M1 2020 (J293), Arch Linux ARM + Asahi ALARM, BTRFS (`@`, `@ho
 | Шрифты | Geist / Geist Mono, Symbols Nerd Font, Noto (эмодзи, CJK) | `look/.config/fontconfig/fonts.conf` |
 | Иконки и курсор | Papirus-Dark-Violet (своя тема поверх Papirus), phinger-cursors-light 24 | `scripts/make-icon-theme`, `look/.icons/default` |
 | Всплывающие окна | Подсказки waybar, GTK 3 и GTK 4 — один стиль; фон 0,99 против чёрных углов (D41, `UI.md`) | токен `popup_alpha` |
-| Touch Bar | личный форк tiny-dfr-nocturne (служба `tiny-dfr` через drop-in) + агент `touchbar-agent`: слои по приложениям, «Сейчас играет», ползунки (D50–D56, `TOUCHBAR.md`) | `system/touchbar/` → `/etc/tiny-dfr-nocturne/`, drop-in; агент в stow `niri` и `session`; пакетный конфиг `system/tiny-dfr/` остаётся для отката |
+| Touch Bar | стандартная раскладка tiny-dfr на личном форке tiny-dfr-nocturne (служба `tiny-dfr` через drop-in) ради защиты OLED (D53, D57, `TOUCHBAR.md`) | `system/touchbar/` → `/etc/tiny-dfr-nocturne/`, drop-in; пакетный конфиг `system/tiny-dfr/` — для отката |
 | Офис | LibreOffice (fresh, GTK3), проверка орфографии RU/EN | — |
 | Приложения владельца | Telegram (прокладка libjxl, D44), VS Code, Spotifast + Soloist (`APPS.md`) | `apps/.local/bin/telegram-compat`, переопределения `.desktop` и D-Bus |
 | Обои | awww + выбор в fuzzel, состояние в `~/.local/state/niri/` (`current-wallpaper` — ссылка для hyprlock) | `scripts/{set,load}_wallpaper.sh` |
@@ -107,10 +107,6 @@ loginctl lock-session / before-sleep → swayidle → lock.sh → hyprlock (ext-
 **Меню.** Клавиша или клик → `fuzzel-menu.sh <режим>`: если открыто то же меню — закрыть; если другое — закрыть его и открыть нужное; перед открытием закрыть центр уведомлений. Клик мимо закрывает меню (D37).
 
 **Медиа.** ⏯ ⏮ ⏭ −10 +10 → niri → `media.sh` → выбор плеера по правилу (играющий → поставленный на паузу этой клавишей → последний с названием) → `busctl` точно по имени шины. Подробно — `MPRIS.md`.
-
-**Touch Bar.** `touchbar-agent` слушает niri (фокус), MPRIS (`media.sh now`), `pactl subscribe`, swaync (DND) → сокет
-`/run/tiny-dfr-nocturne/socket` → демон выбирает слой и рисует трек и значки. Кнопки шлют коды клавиш → бинды niri;
-ползунок → строка `slider` → агент → `osd.sh volume|screen set N`.
 
 **Яркость, громкость, подсветка, микрофон.** Клавиши Touch Bar → niri → `osd.sh` → `brightnessctl -d apple-panel-bl` (logind `SetBrightness`) / `wpctl` → всплывающее окно swaync с уровнем. Затем:
 - яркость Touch Bar от экрана не зависит (160 при работе с полосой, 64 при печати; этап I);

@@ -61,13 +61,13 @@ sudo chown -R "$USER": /opt/happ && sudo chmod 777 /opt/happ/bin/core/routing
 ```
 Точные прежние права: `/var/backups/asahi-dotfiles/20261208-173840/opt/happ-perms.txt`.
 
-**Touch Bar, этап I (форк tiny-dfr-nocturne).** Вернуть пакетный tiny-dfr с раскладкой этапа H одной командой
+**Touch Bar (форк tiny-dfr-nocturne).** Вернуть пакетный tiny-dfr с раскладкой этапа H одной командой
 (удаляет drop-in, перезапускает службу, проверяет; файлы форка остаются и вернутся `system-apply touchbar`):
 ```bash
 sudo scripts/system-apply touchbar-off
 # вручную: sudo rm /etc/systemd/system/tiny-dfr.service.d/50-nocturne.conf && sudo systemctl daemon-reload && sudo systemctl restart tiny-dfr
 ```
-Агент сам не запустится без форка (`ConditionPathExists`); выключить совсем: `systemctl --user disable --now touchbar-agent`.
+Вернуть «живую» полосу этапа I: `TOUCHBAR.md`, «Откат».
 Прежнюю версию форка: `/var/backups/asahi-dotfiles/<время>/usr/local/...` и `etc/tiny-dfr-nocturne/` от нужного
 запуска `system-apply touchbar`; при неудачной установке шаг возвращает их сам. Полностью удалить форк:
 `touchbar-off`, затем `sudo rm -r /usr/local/bin/tiny-dfr-nocturne /usr/local/share/tiny-dfr-nocturne /etc/tiny-dfr-nocturne`.
@@ -103,7 +103,7 @@ sudo rm /etc/tiny-dfr/config.toml && sudo systemctl restart tiny-dfr
 | Клик мимо fuzzel (D37) | `keyboard-focus=exclusive` в `theme/templates/fuzzel/.config/fuzzel/fuzzel.ini.tmpl`, `scripts/render-theme` |
 | Медиаклавиши через `media.sh` (D38) | Вернуть в `binds.kdl` строки `playerctl play-pause` и т. д. из git (`git log -p -- asahi/stow/niri/.config/niri/binds.kdl`) |
 | Touch Bar 17 кнопок (D39) | `git checkout 5b59287 -- asahi/system/tiny-dfr/config.toml && sudo scripts/system-apply tiny-dfr` (или файл из `/var/backups/asahi-dotfiles/20261211-090821/`). При панике tiny-dfr шаг сам вернёт прежний файл |
-| Живая Touch Bar (D50–D56) | `sudo scripts/system-apply touchbar-off` — пакетный tiny-dfr с конфигом этапа H. Скрипты: `osd.sh` (`volume/screen set`), `media.sh now` и бинд `XF86Launch5` можно оставить — без агента их никто не вызывает |
+| Touch Bar на форке (D53, D57) | `sudo scripts/system-apply touchbar-off` — пакетный tiny-dfr с конфигом этапа H; «живая» версия этапа I — в git (`TOUCHBAR.md`) |
 | Раскладка на Caps Lock (D55) | Вернуть из git `stow/niri/.config/niri/hardware.kdl` и `theme/templates/_system/greetd/niri-greeter.kdl.tmpl` (бинд `XF86Fn`), `scripts/render-theme`, `sudo scripts/system-apply greeter` |
 | Трекпад без касания и primary (D56) | Вернуть `tap` в `touchpad { }` в `hardware.kdl`, `trackpad-profiles/*.kdl` и `theme/templates/_system/greetd/niri-greeter.kdl.tmpl` (`scripts/render-theme`, `sudo scripts/system-apply greeter`); удалить блок `clipboard { disable-primary }` из `config.kdl` |
 | Хоткей профиля трекпада | Вернуть строку `Mod+Alt+T … tp-profile next` в `hardware.kdl` из git |

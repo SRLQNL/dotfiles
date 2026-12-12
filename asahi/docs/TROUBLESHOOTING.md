@@ -31,7 +31,7 @@ swaync (`systemctl --user restart waybar`, `swaync-client -R -rs`). Если г�
 | Набранный текст «уходит» в swaync | Старая настройка до этапа H | `grep cover-screen ~/.config/swaync/config.json` должно быть `true`; `scripts/apply` |
 | Чёрные углы у подсказок или меню | Приложение объявило углы непрозрачными | `UI.md`: `niri msg action debug-toggle-opaque-regions`; в наших темах `popup_alpha < 1` |
 | Нет индикатора громкости или яркости | swaync не запущен | `systemctl --user status swaync`. Индикатор показывается и при DND |
-| Не приходят уведомления | Включён «Не беспокоить» | Колокольчик в waybar перечёркнут — DND (кнопка DND на Touch Bar) |
+| Не приходят уведомления | Включён «Не беспокоить» | Колокольчик в waybar перечёркнут — DND (правый клик по колокольчику) |
 | Пропала панель waybar | Упала | `systemctl --user restart waybar` |
 | Экран не блокируется, машина засыпает без пароля | Остановлен swayidle | `systemctl --user start swayidle`; `check --live` считает это ошибкой |
 | После переезда репозитория ничего не работает | Ссылки указывают на старый путь | `ROLLBACK.md`, «Репозиторий переехал» |

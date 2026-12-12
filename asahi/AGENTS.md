@@ -33,7 +33,7 @@ The old Void/runit/NVIDIA setup outside `asahi/` is history/reference only — *
      without `-u`, no NOPASSWD sudo rules.
    - Keep tiny-dfr's OLED protections on. Never run the tiny-dfr binary by hand. Change its config only
      through the validated `scripts/system-apply` step (`tiny-dfr` for the packaged daemon,
-     `touchbar` for the Stage I fork). Validate every button, because one bad entry makes
+     `touchbar` for the fork that runs now, D57). Validate every button, because one bad entry makes
      tiny-dfr 0.3.7 drop the whole file, OLED protections included.
 5. **Validate before you save:** `niri validate` for KDL, `fuzzel --check-config`, `bash -n`/shellcheck
    for scripts, `python3 -m json.tool` (or a JSONC-aware check) for waybar, `scripts/render-theme --check`.
@@ -81,7 +81,7 @@ asahi/
 package thanks to `--no-folding`, but never the same file)
 | package | target files |
 |---|---|
-| niri | `~/.config/niri/*.kdl` (theme.kdl generated), `~/.config/niri/trackpad-profiles/*.kdl`, `~/.config/niri/scripts/{toggle-large.sh,float-center-daemon.py,lock.sh,set_wallpaper.sh,load_wallpaper.sh,net-control.sh,osd.sh,media.sh,tp-profile,touchbar-agent.py}`. `~/.config/niri/trackpad.kdl` is a local symlink owned by `tp-profile`, not a stow file |
+| niri | `~/.config/niri/*.kdl` (theme.kdl generated), `~/.config/niri/trackpad-profiles/*.kdl`, `~/.config/niri/scripts/{toggle-large.sh,float-center-daemon.py,lock.sh,set_wallpaper.sh,load_wallpaper.sh,net-control.sh,osd.sh,media.sh,tp-profile}`. `~/.config/niri/trackpad.kdl` is a local symlink owned by `tp-profile`, not a stow file |
 | menus | `~/.config/niri/scripts/{fuzzel-menu.sh,power-menu.sh,clip-thumb}` (power-menu.sh generated) |
 | waybar, swaync, fuzzel, foot | their `~/.config/<app>/` |
 | audio | `~/.config/pipewire/pipewire.conf.d/60-fixed-quantum.conf` — clock only (quantum = min-quantum = 2048, D34). Never add device, DSP, routing or WirePlumber files here |
@@ -101,7 +101,7 @@ crash-reporter id), Spotifast's own settings.
 - `scripts/apply --unstow <pkg>` removes a package's links.
 - `scripts/check` runs the QA suite (no root, read-only); `scripts/check --live` also inspects the running session.
 - System files: `sudo scripts/system-apply <step>` — read it first; each step is idempotent, backs up to
-  `/var/backups/asahi-dotfiles/<ts>/` and validates. Steps: `tiny-dfr`, `touchbar` / `touchbar-off` (Stage I fork,
+  `/var/backups/asahi-dotfiles/<ts>/` and validates. Steps: `tiny-dfr`, `touchbar` / `touchbar-off` (fork with the stock layout, D57;
   needs a build in `~/Projects/tiny-dfr-nocturne`; the fork source never goes into this repo), `zram` (new size after reboot),
   `faillock` (5 tries / 60 s), `network`, `bluetooth`, `keyring`, `sysctl`, `happ-perms`, `backgrounds`,
   `trackpad` (hwdb + guard), `trackpad-guard` (boot service that re-applies the trackpad fuzz if udev timed

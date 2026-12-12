@@ -31,7 +31,7 @@
 | `XF86AudioPause` | `media.sh pause` |
 | `XF86AudioStop` (Shift+⏯, гарнитуры) | `media.sh stop` |
 | ⏮ / ⏭ | `media.sh previous` / `next` |
-| −10 / +10 на Touch Bar (`XF86AudioRewind` / `XF86AudioForward`) | `media.sh seek -10` / `seek +10` |
+| `XF86AudioRewind` / `XF86AudioForward` | `media.sh seek -10` / `seek +10` |
 
 **Почему не просто `playerctl`.** При запущенном `playerctld` голый `playerctl` управляет плеером, который
 последним изменил *любое* свойство. Приостановленная вкладка YouTube, у которой поменялась громкость или
@@ -41,8 +41,6 @@
 
 ```bash
 ~/.config/niri/scripts/media.sh which     # кого выберет клавиша и почему; ничего не делает
-~/.config/niri/scripts/media.sh now       # тот же плеер: имя, статус, название, исполнитель (через \x1f);
-                                          # это показывает «Сейчас играет» на Touch Bar (этап I)
 playerctl -l                               # все плееры
 playerctl -a status                        # их состояние
 ```

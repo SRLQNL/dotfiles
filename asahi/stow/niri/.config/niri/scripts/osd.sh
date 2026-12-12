@@ -2,10 +2,8 @@
 # osd.sh — do a volume / mic / brightness / keyboard-light change and show it (Stage G).
 #
 #   osd.sh volume up|down|mute      ±5 % (owner's choice: symmetric), capped at 100 %
-#   osd.sh volume set 0..100        exact level and unmute (Touch Bar slider, Stage I)
 #   osd.sh mic mute                 toggles the default source; the popup says on/off
 #   osd.sh screen up|down           ±10 % on apple-panel-bl, floor 26/509 (~5 %)
-#   osd.sh screen set 0..100        exact level, same floor (Touch Bar slider, Stage I)
 #   osd.sh kbd up|down              ±10 % keyboard backlight
 #
 # The change runs first, the popup after it, so the popup never delays the action. One
@@ -28,21 +26,7 @@ percent_of() { # -m output: name,class,current,percent%,max
     brightnessctl -m -d "$1" 2>/dev/null | cut -d, -f4 | tr -d %
 }
 
-usage() {
-    echo "usage: osd.sh volume up|down|mute|set N | mic mute | screen up|down|set N | kbd up|down" >&2
-    exit 2
-}
-level=""
-if [[ "${2:-}" == set ]]; then   # set N: 0..100, plain digits only (the slider sends integers)
-    if ! [[ "${3:-}" =~ ^[0-9]{1,3}$ ]] || ((10#$3 > 100)); then usage; fi
-    level=$((10#$3))
-fi
-
 case "${1:-} ${2:-}" in
-    "volume set")  # level first, then unmute: no burst at the old level of a muted sink
-                   wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ "$level%"
-                   wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 ;;
-    "screen set")  brightnessctl -q -d apple-panel-bl --min-value=26 set "$level%" ;;
     "volume up")   wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ ;;
     "volume down") wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- ;;
     "volume mute") wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle ;;
@@ -51,7 +35,7 @@ case "${1:-} ${2:-}" in
     "screen down") brightnessctl -q -d apple-panel-bl --min-value=26 set 10%- ;;
     "kbd up")      brightnessctl -q -d kbd_backlight set 10%+ ;;
     "kbd down")    brightnessctl -q -d kbd_backlight set 10%- ;;
-    *) usage ;;
+    *) echo "usage: osd.sh volume up|down|mute | mic mute | screen up|down | kbd up|down" >&2; exit 2 ;;
 esac
 
 case "$1" in

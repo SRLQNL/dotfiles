@@ -5,8 +5,6 @@
 #   media.sh play-pause|play|pause|stop|next|previous
 #   media.sh seek +10|-10          seek the target by N seconds
 #   media.sh which                 print the target and the reason, do nothing
-#   media.sh now                   print the target as instance US status US title US artist
-#                                  (US = \x1f), do nothing; the Touch Bar agent shows it (Stage I)
 #
 # Target, in this order:
 #   1. A player that is Playing. Several: a non-browser first (music beats a video), then the most
@@ -32,29 +30,25 @@ BROWSER_RE='^(firefox|librewolf|zen|chromium|chrome|google-chrome|brave|vivaldi|
 
 cmd="${1:-}"; arg="${2:-}"
 case "$cmd" in
-    play-pause|play|pause|stop|next|previous|which|now) ;;
+    play-pause|play|pause|stop|next|previous|which) ;;
     seek) [[ "$arg" =~ ^[+-][0-9]+$ ]] || { echo "usage: media.sh seek +N|-N" >&2; exit 2; } ;;
-    *) echo "usage: media.sh play-pause|play|pause|stop|next|previous|seek ±N|which|now" >&2; exit 2 ;;
+    *) echo "usage: media.sh play-pause|play|pause|stop|next|previous|seek ±N|which" >&2; exit 2 ;;
 esac
 command -v playerctl >/dev/null || exit 1
 
 # One D-Bus round: every player except playerctld, in playerctld's activity order. `metadata` (not
 # `status`) because only it has the title in its format context; it skips players with CanPlay=false.
-# Fields are split by US (\x1f), not a tab: a tab is IFS whitespace, so an empty title would shift
-# the artist into its place.
-US=$'\x1f'
 rows=()
 while IFS= read -r row; do
-    if [[ -n "${MEDIA_ONLY:-}" ]]; then [[ ",$MEDIA_ONLY," == *",${row%%"$US"*},"* ]] || continue; fi
+    if [[ -n "${MEDIA_ONLY:-}" ]]; then [[ ",$MEDIA_ONLY," == *",${row%%$'\t'*},"* ]] || continue; fi
     rows+=("$row")
-done < <(playerctl -a -i playerctld metadata \
-             -f "{{playerInstance}}$US{{status}}$US{{xesam:title}}$US{{xesam:artist}}" 2>/dev/null)
+done < <(playerctl -a -i playerctld metadata -f '{{playerInstance}}	{{status}}	{{xesam:title}}' 2>/dev/null)
 ((${#rows[@]})) || exit 1
 
 pick() { # pick <status> <browser 0|1> -> first matching instance that has a title
     local row inst st title
     for row in "${rows[@]}"; do
-        IFS="$US" read -r inst st title _ <<< "$row"
+        IFS=$'\t' read -r inst st title <<< "$row"
         [[ "$st" == "$1" && -n "$title" ]] || continue
         if [[ "$inst" =~ $BROWSER_RE ]]; then [[ "$2" == 1 ]] || continue
         else [[ "$2" == 0 ]] || continue; fi
@@ -65,7 +59,7 @@ pick() { # pick <status> <browser 0|1> -> first matching instance that has a tit
 status_of() {
     local row inst st title
     for row in "${rows[@]}"; do
-        IFS="$US" read -r inst st title _ <<< "$row"
+        IFS=$'\t' read -r inst st title <<< "$row"
         [[ "$inst" == "$1" ]] && { printf '%s\n' "$st"; return 0; }
     done
     return 1
@@ -81,12 +75,6 @@ elif target=$(pick Stopped 0) || target=$(pick Stopped 1); then why="stopped pla
 else exit 1; fi
 
 if [[ "$cmd" == which ]]; then printf '%s\t%s\n' "$target" "$why"; exit 0; fi
-if [[ "$cmd" == now ]]; then
-    for row in "${rows[@]}"; do
-        [[ "${row%%"$US"*}" == "$target" ]] && { printf '%s\n' "$row"; exit 0; }
-    done
-    exit 1
-fi
 
 was=$(status_of "$target")
 # The exact bus name, not `playerctl -p`: "-p mpv" would also match a newer "mpv.instance123".

@@ -39,9 +39,6 @@ binds {
     XF86AudioForward     allow-when-locked=true { spawn-sh "~/.config/niri/scripts/media.sh seek +10"; }
     // Touch Bar DND key (KEY_DO_NOT_DISTURB): toggles swaync's Do Not Disturb (bell in waybar shows it).
     XF86DoNotDisturb     repeat=false { spawn-sh "swaync-client -d -sw"; }
-    // Touch Bar mpv layer, "fullscreen" (Stage I): the bar sends F14 (= XF86Launch5, a key no
-    // keyboard here has); niri fullscreens the focused window. mpv's own "f" would need the EN layout.
-    XF86Launch5          repeat=false { fullscreen-window; }
 
     // ---- Overview & windows ----
     Mod+O repeat=false { toggle-overview; }

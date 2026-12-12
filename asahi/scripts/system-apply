@@ -3,12 +3,12 @@
 #
 # Steps (each is idempotent, backs up what it replaces, validates and rolls back on failure):
 #   tiny-dfr     /etc/tiny-dfr/config.toml (media layer default, pixel shift, no outlines, brightness cap)
-#   touchbar     Stage I "live" Touch Bar: the private fork tiny-dfr-nocturne (built by the owner in
-#                ~/Projects/tiny-dfr-nocturne, or $TINY_DFR_NOCTURNE) -> /usr/local/bin, its icons ->
-#                /usr/local/share/tiny-dfr-nocturne, system/touchbar/config.toml ->
-#                /etc/tiny-dfr-nocturne/config.toml and a drop-in that makes tiny-dfr.service run it.
-#                Validates, backs up, restarts, checks (fork binary running, socket root:wheel 0660,
-#                uinput device, no panic, config accepted) and restores everything on any failure.
+#   touchbar     Touch Bar with the stock layout on the private fork tiny-dfr-nocturne (extra OLED
+#                protection, D57; built in ~/Projects/tiny-dfr-nocturne or $TINY_DFR_NOCTURNE) ->
+#                /usr/local/bin, stock icons -> /usr/local/share/tiny-dfr-nocturne,
+#                system/touchbar/config.toml -> /etc/tiny-dfr-nocturne/config.toml and a drop-in that
+#                makes tiny-dfr.service run it. Validates, backs up, restarts, checks (fork binary
+#                running, uinput device, no panic, config accepted) and restores all on any failure.
 #                The packaged tiny-dfr and /etc/tiny-dfr/config.toml stay installed and untouched.
 #   touchbar-off back to the packaged tiny-dfr: removes the drop-in (backed up), restarts, checks
 #   zram         /etc/systemd/zram-generator.conf + start zram swap (a new size applies after reboot)
@@ -233,7 +233,7 @@ step_tiny_dfr() {
     say "tiny-dfr running with the new config"
 }
 
-# ---- Stage I: the "live" Touch Bar (private fork tiny-dfr-nocturne) ----
+# ---- Touch Bar on the private fork tiny-dfr-nocturne (Stage I; stock layout since D57) ----
 TB_BIN=/usr/local/bin/tiny-dfr-nocturne
 TB_SHARE=/usr/local/share/tiny-dfr-nocturne
 TB_CONF=/etc/tiny-dfr-nocturne/config.toml
@@ -259,7 +259,8 @@ tb_check_fork() { # 0 if the fork runs healthy with our config
     [[ -z $why ]] && tb_journal | grep -q 'using the built-in defaults' && why="the fork rejected the config"
     # a reload loop (seen once: the watch fired on its own read) burns CPU and redraws all the time
     [[ -z $why ]] && (($(tb_journal | grep -c 'config: reloaded') > 1)) && why="config reload loop"
-    if [[ -z $why ]]; then
+    # the control socket exists only if the drop-in gives the service a RuntimeDirectory (D57: no)
+    if [[ -z $why ]] && grep -q '^RuntimeDirectory=' "$TB_DROPIN"; then
         st=$(stat -c '%U:%G %a %F' "$TB_SOCK" 2>/dev/null) || st="missing"
         [[ $st == "root:wheel 660 socket" ]] || why="socket $TB_SOCK: $st"
     fi
@@ -306,11 +307,11 @@ step_touchbar() {
     conf=$(stage "$SYS/touchbar/config.toml")
     dropin=$(stage "$SYS/touchbar/tiny-dfr.service.d/50-nocturne.conf")
     mkdir -p "$WORK/share/icons"
-    for f in "$fork"/share/tiny-dfr-nocturne/icons/*.svg; do
+    for f in "$fork"/share/tiny-dfr/*.svg; do      # the stock tiny-dfr icons
         [[ -f $f && ! -L $f ]] || fail "$f is not a regular file — refusing"
         cp -P -- "$f" "$WORK/share/icons/" && n=$((n + 1))
     done
-    ((n > 0)) || fail "no icons in $fork/share/tiny-dfr-nocturne/icons"
+    ((n > 0)) || fail "no icons in $fork/share/tiny-dfr"
     for f in LICENSE LICENSE.material NOTICE; do
         cp -- "$(stage "$fork/$f")" "$WORK/share/$f"
     done
@@ -340,17 +341,19 @@ step_touchbar() {
         say "touchbar: already installed and running"
         return 0
     fi
+    systemctl stop tiny-dfr.service || true
     systemctl daemon-reload
+    # a socket directory left by an older drop-in that had RuntimeDirectory: without it, no socket
+    grep -q '^RuntimeDirectory=' "$TB_DROPIN" || rm -rf -- "${TB_SOCK%/*}"
     systemctl reset-failed tiny-dfr.service 2>/dev/null || true
-    systemctl restart tiny-dfr.service
+    systemctl start tiny-dfr.service || true      # the check below decides, and rolls back
     sleep 3
     if ! tb_check_fork; then
         tb_journal | tail -n 15 | sed 's/^/   /'
         tb_rollback
         fail "touchbar rolled back; see journalctl -u tiny-dfr"
     fi
-    say "touchbar: $(tb_running_exe) running, socket $TB_SOCK ($(stat -c '%U:%G %a' "$TB_SOCK"))"
-    say "start the session agent as the user: systemctl --user start touchbar-agent.service"
+    say "touchbar: $(tb_running_exe) running"
 }
 
 step_touchbar_off() {

@@ -73,7 +73,7 @@ scripts/check --live
 | Alt+Tab | Последние окна |
 | Mod+S / Mod+Shift+S | Скриншот области / экрана |
 | Caps Lock | EN ↔ RU (Shift+Caps — Caps Lock) |
-| Touch Bar | свой слой у браузера, терминала, Telegram, Thunar, VS Code, LibreOffice, mpv, Spotifast; справа «Сейчас играет» · ‹ · ☀ · 🔊 · ⏯ с ползунками; остальным — 10 кнопок (экран, медиа, звук, микрофон и DND); F1–F12 с Fn |
+| Touch Bar | стандартная раскладка: яркость, микрофон, лаунчер, подсветка клавиатуры, медиа, звук; F1–F12 с Fn |
 
 ## Документация
 

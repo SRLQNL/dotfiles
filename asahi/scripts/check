@@ -102,9 +102,9 @@ fi
 if [[ -f "$ASAHI/system/touchbar/config.toml" && -n "${tdfr_check:-}" ]]; then
     fork="${TINY_DFR_NOCTURNE:-$HOME/Projects/tiny-dfr-nocturne}"
     if [[ -f "$fork/share/tiny-dfr/config.toml" ]]; then
-        try "touchbar config valid for the Stage I fork (keys, buttons, widgets, icons)" \
+        try "touchbar config valid for the fork (keys, OLED limits)" \
             python3 -I -c "$tdfr_check" "$ASAHI/system/touchbar/config.toml" --nocturne \
-            "$fork/share/tiny-dfr/config.toml" "$fork/share/tiny-dfr-nocturne/icons"
+            "$fork/share/tiny-dfr/config.toml" "$fork/share/tiny-dfr"
     else warn "touchbar: fork not found at $fork (TINY_DFR_NOCTURNE); config checked as TOML only"; fi
 fi
 f="$ASAHI/system/udev/hwdb.d/61-asahi-trackpad.hwdb"
@@ -212,16 +212,14 @@ if ((LIVE)); then
     systemctl -q is-active speakersafetyd.service && ok "speakersafetyd active" || bad "speakersafetyd NOT active"
     systemctl -q is-active tiny-dfr.service && ok "tiny-dfr active" || bad "tiny-dfr not active"
     journalctl -b -u tiny-dfr --no-pager -q 2>/dev/null | grep -qi panic && warn "tiny-dfr panicked during this boot" || ok "tiny-dfr: no panics this boot"
-    # Stage I: with the drop-in, tiny-dfr.service runs the fork; check it and its session agent
+    # With the drop-in, tiny-dfr.service runs the fork (stock layout, extra OLED protection, D57)
     if [[ -e /etc/systemd/system/tiny-dfr.service.d/50-nocturne.conf ]]; then
         tpid=$(systemctl show -p MainPID --value tiny-dfr.service)
         tcomm=$(ps -o comm= -p "$tpid" 2>/dev/null || true)
         [[ $tcomm == tiny-dfr-noctur* ]] && ok "Touch Bar: fork tiny-dfr-nocturne running" \
             || bad "Touch Bar: drop-in installed but tiny-dfr.service runs '${tcomm:-nothing}'"
-        tsock=$(stat -c '%U:%G %a' /run/tiny-dfr-nocturne/socket 2>/dev/null || echo missing)
-        [[ $tsock == "root:wheel 660" ]] && ok "Touch Bar socket root:wheel 0660" || bad "Touch Bar socket: $tsock"
-        systemctl --user -q is-active touchbar-agent.service && ok "touchbar-agent.service active" \
-            || warn "touchbar-agent.service not running (systemctl --user start touchbar-agent)"
+        cmp -s "$ASAHI/system/touchbar/config.toml" /etc/tiny-dfr-nocturne/config.toml \
+            && ok "Touch Bar config installed (OLED limits)" || warn "Touch Bar config differs from the repo (sudo scripts/system-apply touchbar)"
     else
         ok "Touch Bar: packaged tiny-dfr (Stage I fork not installed)"
     fi
